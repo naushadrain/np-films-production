@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
+import { pages } from "./config/pages";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return pages.map(({ path }) => ({ source: path, destination: "/studio" + path }));
+  },
+  async redirects() {
+    return [{ source: "/studio/:path*", destination: "/:path*", permanent: false }];
+  },
   experimental: {
     agentFeedback: true,
   },

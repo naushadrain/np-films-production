@@ -1,68 +1,42 @@
+import { categories, services } from "./editorial";
+import { pages } from "./pages";
 export interface Destination {
   label: string;
   href: string;
   children?: Destination[];
 }
-
 function link(label: string, href: string, children?: Destination[]): Destination {
   return { label, href, children };
 }
-
-// Add the exact URL only once its page, filter or anchor and service are ready.
-export const published = new Set(["/", "/#consultation"]);
-export const previewNavigation = process.env.NODE_ENV === "development";
-const services = [
-  link("Wedding Photography", "/services/wedding-photography"),
-  link("Wedding Cinematography", "/services/wedding-films"),
-  link("Engagement Photography", "/services/engagement"),
-  link("Event Photography", "/services/events"),
-  link("Portrait Photography", "/services/portraits"),
-];
-
-export const navigation = [
+export const serviceLinks = services.map((s) => link(s.name, "/services/" + s.slug));
+export const bookingUrl = "/booking";
+export const published = new Set(["/", ...pages.map((p) => p.path)]);
+export const menu = [
   link("Home", "/"),
-  link("Services", "/services", [link("All Services", "/services"), ...services]),
+  link("Services", "/services", [link("All Services", "/services"), ...serviceLinks]),
   link("Portfolio", "/portfolio", [
-    link("All Projects", "/portfolio"), link("Weddings", "/portfolio?category=weddings"),
-    link("Engagements", "/portfolio?category=engagements"), link("Portraits", "/portfolio?category=portraits"),
-    link("Events", "/portfolio?category=events"),
+    link("All Photography", "/portfolio"),
+    ...categories.map((c) => link(c[0].toUpperCase() + c.slice(1), "/portfolio/" + c)),
   ]),
   link("Films", "/films", [
     link("All Films", "/films"),
-    link("Wedding Films", "/films?category=weddings"),
-    link("Cinematic Stories", "/films?category=cinematic"),
+    link("Wedding Films", "/films/wedding-films"),
   ]),
   link("Experience", "/experience", [
     link("Our Experience", "/experience"),
-    link("Our Process", "/experience#process"),
-    link("Client Stories", "/experience#testimonials"),
     link("Frequently Asked Questions", "/faq"),
   ]),
-  link("Packages", "/packages", [
-    link("All Packages", "/packages"),
-    link("Photography Packages", "/packages#photography"),
-    link("Cinematography Packages", "/packages#cinematography"),
-    link("Custom Packages", "/packages#custom"),
-  ]),
-  link("About", "/about", [
-    link("Our Story", "/about"),
-    link("Meet the Founder", "/about#founder"),
-    link("Our Team", "/team"),
-  ]),
+  link("Packages", "/packages"),
+  link("About", "/about", [link("Meet the Founder", "/about"), link("Studio Journal", "/journal")]),
   link("Contact", "/contact"),
+].map((item) => ({ ...item, children: item.children ?? [] }));
+export const quickLinks = [
+  ...menu.map(({ label, href }) => link(label, href)),
+  link("Journal", "/journal"),
+  link("FAQ", "/faq"),
 ];
-
-export const available = (links: Destination[]) => links.filter(({ href }) => previewNavigation || published.has(href));
-export const menu = navigation.map(item => ({ ...item, children: available(item.children ?? []) }))
-  .filter(item => previewNavigation || published.has(item.href) || item.children.length > 0);
-export const quickLinks = available([
-  link("Home", "/"), link("About Us", "/about"), link("Portfolio", "/portfolio"),
-  link("Cinematic Films", "/films"), link("Our Experience", "/experience"), link("Packages", "/packages"),
-  link("Blog", "/blog"), link("Contact", "/contact"),
-]);
-export const serviceLinks = [...services, ...available([link("Custom Photography Sessions", "/services/custom")])];
 export const legalLinks = [
-  ...available([link("Privacy Policy", "/privacy"), link("Terms & Conditions", "/terms")]),
-  ...[link("Sitemap", "/sitemap.xml"), link("Client Login", "/client-login")].filter(item => published.has(item.href)),
+  link("Privacy Policy", "/privacy-policy"),
+  link("Terms & Conditions", "/terms-and-conditions"),
+  link("Cancellation Policy", "/cancellation-policy"),
 ];
-export const bookingUrl = published.has("/booking") ? "/booking" : "/#consultation";

@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { site } from "@/config/site";
 import "./globals.css";
+import "./editorial.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
