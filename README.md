@@ -43,6 +43,18 @@ When configured, the server validates the consent, field values, origin, request
 
 ### Verification and launch
 
+#### Studio administration
+
+Open `/admin/preview` for a sample workspace. Catalog totals come from the existing public content registry. Sample client records and analytics are confined to the preview. Preview drafts survive refreshes in the same tab. Imported media previews last for the current view.
+
+The private workspace is at `/admin/dashboard` with sign-in at `/admin/login`. Configure the following on the server before using it:
+
+- Generate each account with `node scripts/create-admin-account.mjs admin@example.com "Super Admin"`. The supported roles are Super Admin, Content Manager and Booking Manager. Set `NP_ADMIN_ACCOUNTS` to a JSON array of the generated account records. Deliver the generated password privately.
+- Set `NP_ADMIN_SECRET` to a random signing secret, for example the output of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Rotating it invalidates existing sessions. Production cookies require HTTPS.
+- Set `NP_ADMIN_DATA_DIR` to a private, durable directory outside the public web root. The server process needs read/write access. Draft changes and their audit entries are stored together there. Use a shared persistent volume for multiple instances. Login throttling is per process, so configure shared rate limiting for a multi-instance deployment.
+
+The current release supports authenticated draft editing and deletion. Publishing changes to public routes, permanent media storage, inbox/calendar synchronization and visitor tracking are separate integrations. Public inquiries continue through the existing email flow.
+
 The configured local production build was exercised using synthetic input and mocked spam-check and mail responses. Browser checks covered the 33 public content routes at 390, 768, and 1440 pixels, including canonical URLs, social images, page titles, internal destinations, and horizontal overflow. Interaction checks covered mobile navigation, the image viewer, film playback, FAQ and journal search, form validation, booking review/edit, both email batch recipients, and private confirmation access. Automated WCAG A/AA checks ran on representative templates. Live delivery and deployment configuration still require testing on the studio’s final domain.
 
 Before launch, approve business contact details, package specifications and payment terms, legal text and retention practices, permissions for commissioned media, and the final domain. Configure the verified sender, inbox, spam protection and receipt key, then run a real contact and booking smoke test with a studio-controlled recipient. Private galleries remain a separate gated rollout.
