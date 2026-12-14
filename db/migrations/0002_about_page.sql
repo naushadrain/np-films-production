@@ -1,0 +1,43 @@
+CREATE TABLE "about_page" (
+	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
+	"hero_label" text NOT NULL,
+	"hero_title" text NOT NULL,
+	"hero_description" text NOT NULL,
+	"hero_image_url" text NOT NULL,
+	"hero_image_alt" text DEFAULT '' NOT NULL,
+	"intro_heading" text NOT NULL,
+	"intro_body" text NOT NULL,
+	"feature_image_url" text NOT NULL,
+	"feature_image_alt" text DEFAULT '' NOT NULL,
+	"feature_caption" text DEFAULT '' NOT NULL,
+	"feature_heading" text NOT NULL,
+	"feature_body" text NOT NULL,
+	"values_heading" text NOT NULL,
+	"values_body" text NOT NULL,
+	"portfolio_heading" text DEFAULT '' NOT NULL,
+	"link_label" text DEFAULT '' NOT NULL,
+	"link_href" text DEFAULT '' NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "about_page_singleton" CHECK ("about_page"."id" = 1)
+);
+--> statement-breakpoint
+INSERT INTO "about_page" ("id", "hero_label", "hero_title", "hero_description", "hero_image_url", "hero_image_alt", "intro_heading", "intro_body", "feature_image_url", "feature_image_alt", "feature_caption", "feature_heading", "feature_body", "values_heading", "values_body", "portfolio_heading", "link_label", "link_href") VALUES (
+  1,
+  'Behind the frame',
+  'Meet Nikesh Shrestha.',
+  'Meet the photographer and cinematic storyteller from Nepal behind NP Films Production in Dallas.',
+  '/home/camera.jpg',
+  'A studio camera and lens against a pale backdrop',
+  'Founder, Photographer & Cinematic Storyteller.',
+  'From Nepal to Dallas, Texas, Nikesh Shrestha brings a personal eye to the people in front of his camera. He founded NP Films Production to preserve the sound of a promise, the expression before a laugh, and the feeling of being together.',
+  '/home/camera.jpg',
+  'A studio camera and lens against a pale backdrop',
+  'Behind the frame · Editorial still life',
+  'A little less posing. A little more you.',
+  'The studio’s mission is to capture genuine emotion in photographs and films. Its vision is a studio people return to for honest storytelling and a thoughtful experience from the first conversation to the final edit.',
+  'What guides the work',
+  'Authenticity and creativity begin with listening. Clear communication, professional preparation, and attention to detail make space for meaningful connections and a collection that feels personal to its owner.',
+  'Explore the visual approach',
+  'Follow the client experience',
+  '/experience'
+) ON CONFLICT ("id") DO NOTHING;

@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { principal } from "@/lib/auth/access";
 import { workspaceSections } from "@/lib/auth/policy";
 import { records } from "@/lib/admin-records";
+import { allSlides } from "@/lib/home-slides";
+import { aboutFallback, studioAbout } from "@/lib/about-page";
 import { Workspace } from "@/components/admin/Workspace";
 import Loading from "./loading";
 import { SessionRenewal } from "@/components/auth/SessionRenewal";
@@ -13,7 +15,11 @@ async function ProtectedWorkspace() {
   if (!user) redirect("/admin/login");
   if (user.needsFactor || !user.rights.length) redirect("/admin/account");
   const sections = workspaceSections(user.rights);
-  const { drafts, logs, storage } = await records(sections);
+  const [{ drafts, logs, storage }, slides, about] = await Promise.all([
+    records(sections),
+    sections.includes("Home Page") ? allSlides() : undefined,
+    sections.includes("About Us") ? studioAbout().then((row) => row ?? aboutFallback) : undefined,
+  ]);
   return (
     <>
       <SessionRenewal />
@@ -24,6 +30,8 @@ async function ProtectedWorkspace() {
         initial={drafts}
         history={logs}
         storage={storage}
+        slides={slides}
+        about={about}
       />
     </>
   );

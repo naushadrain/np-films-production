@@ -23,6 +23,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@better-auth/drizzle-adapter": "^1.7.30",
     "@neondatabase/serverless": "^1.2.2",
     "@next/env": "^16.5.1",

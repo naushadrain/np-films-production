@@ -14,6 +14,10 @@ import { Analytics } from "./Analytics";
 import { Bookings, Details, Dialog, Inquiries } from "./Operations";
 import { Hero, Portfolio, Stats } from "./Overview";
 import { Media } from "./Media";
+import { HomeSlides } from "./HomeSlides";
+import type { HomeSlide } from "@/db/schema";
+import { AboutEditor } from "./AboutEditor";
+import type { AboutContent } from "@/lib/about-page";
 import { examples } from "./Sample";
 import { Icon, sectionIcon } from "./Icons";
 import "./workspace.css";
@@ -48,6 +52,10 @@ type Props = {
   initial?: Draft[];
   history?: string[];
   storage?: boolean;
+  /** Present only in the live workspace; enables the database-backed hero slider editor. */
+  slides?: HomeSlide[];
+  /** Present only in the live workspace; enables the database-backed About Us editor. */
+  about?: AboutContent;
 };
 type Editor = { section: string; title: string; body: string; id?: string };
 const slug = (name: string) =>
@@ -63,6 +71,8 @@ export function Workspace({
   initial = [],
   history = [],
   storage = false,
+  slides,
+  about,
 }: Props) {
   const [section, setSection] = useState("Dashboard");
   const [dark, setDark] = useState(false);
@@ -221,6 +231,8 @@ export function Workspace({
     if (section === "Client Inquiries") return <Inquiries preview={preview} />;
     if (section === "Bookings") return <Bookings preview={preview} />;
     if (section === "Media Library") return <Media />;
+    if (section === "Home Page" && slides) return <HomeSlides initial={slides} />;
+    if (section === "About Us" && about) return <AboutEditor initial={about} />;
     if (section === "My Profile")
       return (
         <section className="cms-panel">

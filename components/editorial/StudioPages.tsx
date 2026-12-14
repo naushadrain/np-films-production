@@ -1,43 +1,40 @@
+import Image from "next/image";
 import Link from "next/link";
+import { paragraphs, type AboutContent } from "@/lib/about-page";
 import { articles, packages, processSteps, studies } from "@/config/editorial";
-import { Photo } from "@/components/home/Photo";
 import { StudyGrid } from "./Collections";
 import { Share } from "./Interactive";
 
-export function About() {
+/** Content is managed from the studio dashboard (About Us section). */
+export function About({ content: c }: { content: AboutContent }) {
+  const external = /^https:\/\//.test(c.linkHref);
   return (
     <>
       <div className="ed-copy">
-        <h2>Founder, Photographer &amp; Cinematic Storyteller.</h2>
-        <p>
-          From Nepal to Dallas, Texas, Nikesh Shrestha brings a personal eye to the people in front
-          of his camera. He founded NP Films Production to preserve the sound of a promise, the
-          expression before a laugh, and the feeling of being together.
-        </p>
+        <h2>{c.introHeading}</h2>
+        {paragraphs(c.introBody).map((p, i) => <p key={i}>{p}</p>)}
       </div>
       <div className="ed-row">
         <div className="ed-image">
-          <Photo frame="camera" />
+          <Image src={c.featureImageUrl} alt={c.featureImageAlt} fill sizes="(max-width: 720px) 100vw, 50vw" />
         </div>
         <div>
-          <small>Behind the frame · Editorial still life</small>
-          <h2>A little less posing. A little more you.</h2>
-          <p>
-            The studio’s mission is to capture genuine emotion in photographs and films. Its vision
-            is a studio people return to for honest storytelling and a thoughtful experience from
-            the first conversation to the final edit.
-          </p>
+          {c.featureCaption && <small>{c.featureCaption}</small>}
+          <h2>{c.featureHeading}</h2>
+          {paragraphs(c.featureBody).map((p, i) => <p key={i}>{p}</p>)}
         </div>
       </div>
-      <h2>What guides the work</h2>
-      <p>
-        Authenticity and creativity begin with listening. Clear communication, professional
-        preparation, and attention to detail make space for meaningful connections and a collection
-        that feels personal to its owner.
-      </p>
-      <h2>Explore the visual approach</h2>
-      <StudyGrid items={studies.slice(0, 2)} />
-      <Link href="/experience">Follow the client experience →</Link>
+      <h2>{c.valuesHeading}</h2>
+      {paragraphs(c.valuesBody).map((p, i) => <p key={i}>{p}</p>)}
+      {c.portfolioHeading && (
+        <>
+          <h2>{c.portfolioHeading}</h2>
+          <StudyGrid items={studies.slice(0, 2)} />
+        </>
+      )}
+      {c.linkLabel && c.linkHref && (external
+        ? <a href={c.linkHref} target="_blank" rel="noopener noreferrer">{c.linkLabel} →</a>
+        : <Link href={c.linkHref}>{c.linkLabel} →</Link>)}
     </>
   );
 }

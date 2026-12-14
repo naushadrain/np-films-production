@@ -6,3 +6,5 @@ export * from "./verifications";
 export * from "./two-factor";
 export * from "./rate-limit";
 export * from "./access";
+export * from "./home-slides";
+export * from "./about-page";

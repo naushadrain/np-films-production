@@ -32,6 +32,13 @@ export async function sendAuthMail(
   if (url && new URL(url).origin !== env.BETTER_AUTH_URL)
     throw new Error("Invalid email destination");
   const [subject, description] = copy[kind];
+  if (!env.RESEND_API_KEY || !env.AUTH_EMAIL_FROM) {
+    // Development only (production requires mail settings): show the message instead of sending it.
+    console.info(
+      "[dev mail] To: " + to + " | " + subject + (url ? " | " + url : ""),
+    );
+    return;
+  }
   const link = url?.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

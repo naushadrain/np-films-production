@@ -8,6 +8,20 @@
       "when": 1796992720843,
       "tag": "0000_ambitious_ogun",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797273968669,
+      "tag": "0001_home_slides",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797274564336,
+      "tag": "0002_about_page",
+      "breakpoints": true
     }
   ]
 }

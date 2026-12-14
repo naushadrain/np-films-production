@@ -6,6 +6,7 @@ import { metadataFor, origin } from "@/config/seo";
 import { Film, Hero } from "@/components/home/Showcase";
 import { Photo } from "@/components/home/Photo";
 import { site } from "@/config/site";
+import { publishedSlides } from "@/lib/home-slides";
 import "./homepage.css";
 
 export const metadata = metadataFor(homeInfo);
@@ -35,7 +36,8 @@ function Heading({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const slides = await publishedSlides();
   const instagram = site.socials.instagramUSA ?? site.socials.instagramNepal;
   return (
     <div className="hp" data-home-hero>
@@ -59,7 +61,7 @@ export default function Home() {
           }),
         }}
       />
-      <Hero />
+      <Hero slides={slides} />
       <section id="studio" className="hp-paper">
         <div className="shell hp-split hp-pad">
           <div className="hp-layer">

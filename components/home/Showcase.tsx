@@ -4,14 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Photo, type Frame } from "./Photo";
+import type { PublicSlide } from "@/lib/home-slides";
 
-const scenes = [
-  { src: "/home/arati-rabin.webp", label: "Arati & Rabin" },
-  { src: "/home/couple.jpg", label: "Engagements" },
-  { src: "/home/vows.jpg", label: "Ceremony details" },
-] as const;
-
-export function Hero() {
+/** Slides come from the studio dashboard (home_slide table). Each carries its own image and copy. */
+export function Hero({ slides }: { slides: PublicSlide[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(true);
@@ -27,25 +23,33 @@ export function Hero() {
     if (paused || reduced) return;
     const timer = window.setInterval(() => {
       if (!document.hidden && (hero.current?.getBoundingClientRect().bottom ?? 0) > 0) {
-        setActive(index => (index + 1) % scenes.length);
+        setActive(index => (index + 1) % slides.length);
       }
     }, 6500);
     return () => window.clearInterval(timer);
-  }, [paused, reduced]);
+  }, [paused, reduced, slides.length]);
+  const slide = slides[active] ?? slides[0];
+  const external = /^https:\/\//.test(slide.ctaHref);
   return <section ref={hero} className="hp-hero" aria-labelledby="home-title">
-    {scenes.map(({ src }, i) => <div key={src} className="hp-scene" data-active={active === i} aria-hidden="true">
-      <Image src={src} alt="" fill sizes="(max-width: 720px) 100vw, 62vw" preload={i === 0}/>
+    {slides.map(({ id, imageUrl, imageAlt }, i) => <div key={id} className="hp-scene" data-active={active === i} aria-hidden={active !== i}>
+      <Image src={imageUrl} alt={imageAlt} fill sizes="(max-width: 720px) 100vw, 62vw" preload={i === 0}/>
     </div>)}
-    <div className="hp-hero-inner shell">
-      <p className="hp-kicker">Dallas, Texas — Photography &amp; Cinematography</p>
-      <h1 id="home-title">Stories that<br/><em>live forever.</em></h1>
-      <p className="hp-lead">Capturing the moments you feel, the people you love, and the memories you never want to forget.</p>
-      <div className="hp-actions"><Link className="hp-button" href="/portfolio">Explore Our Work <span aria-hidden="true">↗</span></Link><Link className="hp-ghost" href="/booking">Book a Consultation</Link></div>
+    {/* Keyed so the entrance animation replays when the slide's copy changes. */}
+    <div className="hp-hero-inner shell" key={slide.id} aria-live={paused ? "polite" : "off"}>
+      {slide.kicker && <p className="hp-kicker">{slide.kicker}</p>}
+      <h1 id="home-title">{slide.title}{slide.titleAccent && <><br/><em>{slide.titleAccent}</em></>}</h1>
+      {slide.description && <p className="hp-lead">{slide.description}</p>}
+      <div className="hp-actions">
+        {slide.ctaLabel && slide.ctaHref && (external
+          ? <a className="hp-button" href={slide.ctaHref} target="_blank" rel="noopener noreferrer">{slide.ctaLabel} <span aria-hidden="true">↗</span></a>
+          : <Link className="hp-button" href={slide.ctaHref}>{slide.ctaLabel} <span aria-hidden="true">↗</span></Link>)}
+        <Link className="hp-ghost" href="/booking">Book a Consultation</Link>
+      </div>
     </div>
     <div className="hp-hero-foot shell"><a href="#studio">↓ &nbsp; Scroll to explore</a>
       <div role="group" aria-label="Slideshow controls">
-        {!reduced && <button aria-label={paused ? "Resume slideshow" : "Pause slideshow"} onClick={() => setPaused(!paused)}>{paused ? "▶" : "Ⅱ"}</button>}
-        {scenes.map(({ label }, i) => <button key={label} aria-label={label} aria-pressed={i === active} onClick={() => { setActive(i); setPaused(true); }}>0{i + 1}</button>)}
+        {!reduced && slides.length > 1 && <button aria-label={paused ? "Resume slideshow" : "Pause slideshow"} onClick={() => setPaused(!paused)}>{paused ? "▶" : "Ⅱ"}</button>}
+        {slides.length > 1 && slides.map(({ id, label }, i) => <button key={id} aria-label={label} aria-pressed={i === active} onClick={() => { setActive(i); setPaused(true); }}>{String(i + 1).padStart(2, "0")}</button>)}
       </div>
     </div>
   </section>;

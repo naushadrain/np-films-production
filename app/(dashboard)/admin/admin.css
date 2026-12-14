@@ -34,57 +34,102 @@
   letter-spacing: -0.045em;
   margin: 9px 0;
 }
-.studio-admin:has(.admin-login) {
-  min-height: auto;
-  background: #f7f4ed;
+/* A fixed full-screen layer: the page itself never scrolls, and nothing leaks
+   onto other admin routes when cacheComponents keeps this page hidden in the DOM. */
+.admin-login {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow-y: auto; /* only on very short screens */
+  overscroll-behavior: contain;
+  background: #17120f;
   color: #231f1c;
 }
-.admin-login {
-  display: grid;
-  grid-template-columns: 1.08fr 1fr;
-  align-items: center;
-  gap: clamp(2rem, 7vw, 7rem);
-  width: min(90%, 68rem);
-  margin-inline: auto;
-  padding-block: clamp(2rem, 5vw, 5rem);
-}
-.login-print {
-  position: relative;
-  isolation: isolate;
-  height: clamp(30rem, 45vw, 39rem);
-  overflow: hidden;
-  background: #30241c;
-}
-.login-print img {
+.admin-login-backdrop {
+  z-index: -2;
   object-fit: cover;
   object-position: center 28%;
 }
-.login-print figcaption {
+.admin-login::before {
+  content: "";
   position: absolute;
-  inset: auto 0 0;
-  padding: 4rem 1.8rem 1.4rem;
-  color: white;
-  background: linear-gradient(transparent, #1d100ec9);
-  font: 400 1.65rem var(--font-playfair), Georgia, serif;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at center, #120d0b99, #120d0beb 75%);
+  backdrop-filter: blur(3px);
 }
-.admin-login-panel {
-  width: min(100%, 25rem);
-  justify-self: center;
+.admin-login-card {
+  width: min(100%, 32rem);
+  margin-block: auto;
+  padding: clamp(1.5rem, 4vw, 2.5rem) clamp(1.25rem, 5vw, 3rem);
+  background: #fffdf9;
+  border-radius: 14px;
+  box-shadow: 0 30px 80px #0000006b, 0 0 0 1px #ffffff1f;
+  text-align: center;
 }
-.admin-login-panel .admin-label {
+.admin-login-brand {
+  display: inline-block;
+  margin-bottom: .75rem;
+}
+.admin-login-brand img {
+  width: auto;
+  height: 3.75rem;
+}
+.admin-login-card .admin-label {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: .75rem;
+  color: var(--brand-red);
 }
-.admin-login-panel .admin-label::before {
+.admin-login-card .admin-label::before,
+.admin-login-card .admin-label::after {
   content: "";
-  width: 2rem;
-  height: 2px;
-  background: var(--brand-red);
+  width: 1.5rem;
+  height: 1px;
+  background: currentColor;
 }
-.admin-login-panel h1 {
-  margin-block: .85rem;
-  font-size: clamp(2.8rem, 5vw, 4.7rem);
+.admin-login-card h1 {
+  margin-block: .4rem .25rem;
+  font-size: clamp(2rem, 6vw, 2.6rem);
+}
+.admin-login-card .admin-form {
+  margin-top: 1.25rem;
+  text-align: left;
+}
+.admin-login-card .admin-form label:not(:first-child) {
+  margin-top: 6px;
+}
+.admin-login-card .auth-links {
+  justify-content: center;
+  gap: .4rem 1.25rem;
+  margin-top: 1.1rem;
+  font-size: .85rem;
+}
+.admin-login-card .auth-links a:first-child {
+  color: var(--brand-red);
+  font-weight: 650;
+}
+.admin-login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  width: 100%;
+  justify-content: center;
+  border-top: 1px solid #ebe6dc;
+  font-size: .875rem;
+  font-weight: 600;
+  color: #556059;
+  text-decoration: none;
+}
+.admin-login-back:hover {
+  color: var(--brand-red);
 }
 .admin-muted {
   color: #556059;
@@ -148,13 +193,6 @@
   padding: 8px;
 }
 @media (max-width: 720px) {
-  .admin-login {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-    width: min(90%, 30rem);
-  }
-  .admin-login-panel { grid-row: 1; width: 100%; }
-  .login-print { height: clamp(14rem, 60vw, 21rem); }
   .admin-form input { font-size: 1rem; }
 }
 .admin-loading {

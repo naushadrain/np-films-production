@@ -20,6 +20,8 @@ import { About, Experience, Packages, Article, Policy } from "@/components/edito
 import { Questions, JournalList } from "@/components/editorial/Interactive";
 import { InquiryForm } from "@/components/editorial/InquiryForm";
 import { formsEnabled } from "@/lib/inquiries";
+import Image from "next/image";
+import { aboutContent, type AboutContent } from "@/lib/about-page";
 
 type Props = { params: Promise<{ path: string[] }> };
 export function generateStaticParams() {
@@ -30,9 +32,12 @@ async function lookup(params: Props["params"]) {
   return pages.find((p) => p.path === path) ?? notFound();
 }
 export async function generateMetadata({ params }: Props) {
-  return metadataFor(await lookup(params));
+  const info = await lookup(params);
+  if (info.path !== "/about") return metadataFor(info);
+  const about = await aboutContent();
+  return metadataFor({ ...info, title: about.heroTitle, description: about.heroDescription });
 }
-function Content({ parts }: { parts: string[] }) {
+function Content({ parts, about }: { parts: string[]; about?: AboutContent }) {
   const [area, slug] = parts;
   switch (area) {
     case "services":
@@ -56,7 +61,7 @@ function Content({ parts }: { parts: string[] }) {
     case "experience":
       return <Experience />;
     case "about":
-      return <About />;
+      return <About content={about!} />;
     case "packages":
       return <Packages />;
     case "faq":
@@ -101,6 +106,10 @@ async function StudioPage({ params }: Props) {
   const parts = info.path.slice(1).split("/");
   const isService = parts[0] === "services" && !!parts[1];
   const motionHero = info.path === "/films" || info.path === "/services/wedding-cinematography";
+  const about = info.path === "/about" ? await aboutContent() : undefined;
+  const header = about
+    ? { label: about.heroLabel, title: about.heroTitle, description: about.heroDescription }
+    : info;
   return (
     <article className="ed">
       {isService && (
@@ -119,16 +128,20 @@ async function StudioPage({ params }: Props) {
         />
       )}
       <header className={"ed-cover" + (motionHero ? " ed-motion-cover" : "")}>
-        <Photo frame={info.frame} sizes="100vw" preload />
+        {about ? (
+          <Image src={about.heroImageUrl} alt={about.heroImageAlt} fill sizes="100vw" preload />
+        ) : (
+          <Photo frame={info.frame} sizes="100vw" preload />
+        )}
         <div className="shell">
-          <small>{info.label}</small>
-          <h1>{info.title}</h1>
-          <p>{info.description}</p>
+          <small>{header.label}</small>
+          <h1>{header.title}</h1>
+          <p>{header.description}</p>
           {motionHero && <Film {...films[0]} description={films[0].story} hero />}
         </div>
       </header>
       <div className="shell ed-body">
-        <Content parts={parts} />
+        <Content parts={parts} about={about} />
       </div>
     </article>
   );

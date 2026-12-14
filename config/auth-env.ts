@@ -2,6 +2,10 @@
 import { z } from "zod";
 import { ConfigurationError } from "./env";
 
+/** An empty `KEY=` line in an env file means "not configured". */
+const blankAsUnset = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+
 export function readAuthEnvironment(
   env: Record<string, string | undefined> = process.env,
 ) {
@@ -18,8 +22,9 @@ export function readAuthEnvironment(
         );
       }),
       BETTER_AUTH_SECRET: z.string().min(32),
-      RESEND_API_KEY: z.string().min(1),
-      AUTH_EMAIL_FROM: z.email(),
+      // Optional outside production: without them, security mail is logged to the dev server console.
+      RESEND_API_KEY: blankAsUnset(z.string().min(1)),
+      AUTH_EMAIL_FROM: blankAsUnset(z.email()),
       GOOGLE_CLIENT_ID: z.string().optional(),
       GOOGLE_CLIENT_SECRET: z.string().optional(),
       AUTH_TRUSTED_IP_HEADER: z
@@ -32,6 +37,13 @@ export function readAuthEnvironment(
     throw new ConfigurationError(
       "Invalid authentication settings: " +
         result.error.issues.map((i) => i.path[0]).join(", "),
+    );
+  if (
+    env.NODE_ENV === "production" &&
+    !(result.data.RESEND_API_KEY && result.data.AUTH_EMAIL_FROM)
+  )
+    throw new ConfigurationError(
+      "Invalid authentication settings: RESEND_API_KEY, AUTH_EMAIL_FROM",
     );
   if (!!result.data.GOOGLE_CLIENT_ID !== !!result.data.GOOGLE_CLIENT_SECRET)
     throw new ConfigurationError("Configure both Google OAuth settings.");
