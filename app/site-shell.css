@@ -73,7 +73,12 @@ html {
   top: 0;
   z-index: 30;
   border-bottom: 1px solid var(--hairline);
-  transition: background-color .2s;
+  @apply transition-[translate,background-color] duration-200 ease-out motion-reduce:transition-none;
+}
+
+/* Keyboard focus must be able to reveal an offscreen header before the next scroll event. */
+.site-header[data-scroll-hidden]:not(:focus-visible):not(:has(:focus-visible, dialog[open], [aria-expanded=true])) {
+  @apply -translate-y-full;
 }
 
 body:has(#main-content > [data-home-hero]) .site-header {

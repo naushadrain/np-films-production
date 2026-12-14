@@ -2,7 +2,7 @@ import "server-only";
 import path from "node:path";
 import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { allowed, type Draft, type Role } from "./admin-model";
+import { type Draft } from "./admin-model";
 
 type Entry = { action: "Saved" | "Removed"; draft: Draft; actor: string };
 function directory() {
@@ -17,7 +17,7 @@ export async function appendEntry(entry: Entry) {
   await writeFile(base + ".tmp", JSON.stringify(entry), { mode: 0o600 });
   await rename(base + ".tmp", base + ".json");
 }
-export async function records(role: Role) {
+export async function records(sections: readonly string[]) {
   const drafts = new Map<string, Draft>();
   const logs: string[] = [];
   if (!process.env.NP_ADMIN_DATA_DIR)
@@ -30,10 +30,10 @@ export async function records(role: Role) {
     const entry: Entry = JSON.parse(
       await readFile(path.join(dir, file), "utf8"),
     );
-    if (!allowed(role, entry.draft.section)) continue;
+    if (!sections.includes(entry.draft.section)) continue;
     if (entry.action === "Removed") drafts.delete(entry.draft.id);
     else drafts.set(entry.draft.id, entry.draft);
-    if (role === "Super Admin")
+    if (sections.includes("Activity Logs"))
       logs.unshift(
         [entry.draft.date, entry.actor, entry.action, entry.draft.title].join(
           " · ",

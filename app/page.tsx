@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { services, studies, faqs } from "@/config/editorial";
 import { homeInfo } from "@/config/pages";
 import { metadataFor, origin } from "@/config/seo";
@@ -63,10 +64,7 @@ export default function Home() {
         <div className="shell hp-split hp-pad">
           <div className="hp-layer">
             <div className="hp-print">
-              <Photo frame="couple" />
-            </div>
-            <div className="hp-inset">
-              <Photo frame="vows" sizes="28vw" />
+              <Image src="/home/M4.jpg" alt="Arati and Rabin’s wedding portrait in its original floral print layout" fill sizes="(max-width: 720px) 90vw, 40vw" />
             </div>
           </div>
           <div>
@@ -82,8 +80,7 @@ export default function Home() {
               Discover Our Story <span aria-hidden="true">↗</span>
             </Link>
             <small className="hp-credit">
-              Preview imagery throughout courtesy of Pexels. Studio photography and films are
-              forthcoming.
+              Additional editorial preview photography courtesy of Pexels.
             </small>
           </div>
         </div>

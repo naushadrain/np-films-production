@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Manrope, Playfair_Display, Space_Grotesk } from "next/font/google";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 import { site } from "@/config/site";
 import "./globals.css";
 import "./editorial.css";
@@ -33,9 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <a className="skip-link" href="#main-content">Skip to main content</a>
-        <Header/>
+        <SiteChrome><Header/></SiteChrome>
         <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col">{children}</main>
-        <Footer/>
+        <SiteChrome><Footer/></SiteChrome>
       </body>
     </html>
   );

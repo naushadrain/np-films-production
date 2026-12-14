@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { pages } from "./config/pages";
 
 const nextConfig: NextConfig = {
+  logging: { browserToTerminal: false },
   async rewrites() {
     return pages.map(({ path }) => ({ source: path, destination: "/studio" + path }));
   },

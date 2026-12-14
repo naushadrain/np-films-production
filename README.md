@@ -8,6 +8,10 @@ Install dependencies with `npm ci`. Use `npm run dev` for development, `npm run 
 
 ## Implementation report
 
+### Database foundation
+
+Merge the database settings from `.env.example` into your local configuration. Run `npm run env:validate` and `npm run db:test` to validate settings and check the Neon connection. Use `/api/health` for application liveness and `/api/health/ready` for database readiness. For setup, tests and migrations, see [Database operations](docs/DATABASE.md), [CMS architecture](docs/ARCHITECTURE.md) and [Troubleshooting](docs/TROUBLESHOOTING.md).
+
 | Area | Enabled routes and functionality |
 | --- | --- |
 | Studio | `/`, `/services`, `/about`, `/experience`, `/packages`, `/faq`. The homepage links into the collections, service detail pages, searchable FAQ, and consultation flow. Packages use quote requests. |
@@ -49,9 +53,8 @@ Open `/admin/preview` for a sample workspace. Catalog totals come from the exist
 
 The private workspace is at `/admin/dashboard` with sign-in at `/admin/login`. Configure the following on the server before using it:
 
-- Generate each account with `node scripts/create-admin-account.mjs admin@example.com "Super Admin"`. The supported roles are Super Admin, Content Manager and Booking Manager. Set `NP_ADMIN_ACCOUNTS` to a JSON array of the generated account records. Deliver the generated password privately.
-- Set `NP_ADMIN_SECRET` to a random signing secret, for example the output of `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Rotating it invalidates existing sessions. Production cookies require HTTPS.
-- Set `NP_ADMIN_DATA_DIR` to a private, durable directory outside the public web root. The server process needs read/write access. Draft changes and their audit entries are stored together there. Use a shared persistent volume for multiple instances. Login throttling is per process, so configure shared rate limiting for a multi-instance deployment.
+- Configure Better Auth, Neon and the verified Resend sender, review the authentication migration, and bootstrap the first administrator. See [Authentication operations](docs/AUTHENTICATION.md).
+- Set `NP_ADMIN_DATA_DIR` to a private durable directory outside the public web root for existing studio drafts and their activity history. Use a shared persistent volume for multiple instances.
 
 The current release supports authenticated draft editing and deletion. Publishing changes to public routes, permanent media storage, inbox/calendar synchronization and visitor tracking are separate integrations. Public inquiries continue through the existing email flow.
 

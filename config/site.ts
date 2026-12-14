@@ -17,10 +17,10 @@ interface SiteConfig {
 export const site: SiteConfig = {
   name: "NP Films Production",
   logo: {
-    src: "/brand/np-films-production.png",
-    reverseSrc: "/brand/np-films-production-reverse.png",
-    width: 480,
-    height: 424,
+    src: "/brand/np-films-ink.webp",
+    reverseSrc: "/brand/np-films-white.webp",
+    width: 184,
+    height: 240,
   },
   tagline: "Stories that live forever.",
   founder: "Nikesh Shrestha",

@@ -1,8 +1,6 @@
 "use client";
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { site } from "@/config/site";
+import { useEffect, useMemo, useState } from "react";
 import { homeInfo, pages } from "@/config/pages";
 import {
   allowed,
@@ -10,7 +8,6 @@ import {
   groups,
   roles,
   type Draft,
-  type Role,
 } from "@/lib/admin-model";
 import { changeDraft, logout } from "@/app/(dashboard)/admin/actions";
 import { Analytics } from "./Analytics";
@@ -45,7 +42,8 @@ const catalogPaths: Record<string, string[]> = {
 };
 type Props = {
   preview?: boolean;
-  role: Role;
+  role: string;
+  sections?: string[];
   email: string;
   initial?: Draft[];
   history?: string[];
@@ -60,6 +58,7 @@ const slug = (name: string) =>
 export function Workspace({
   preview = false,
   role,
+  sections,
   email,
   initial = [],
   history = [],
@@ -78,19 +77,23 @@ export function Workspace({
   const [message, report] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewDraft, viewDraft] = useState<Draft>();
-  const options = groups
-    .flatMap(([, ...items]) => items)
-    .filter((s) => allowed(role, s));
+  const options = useMemo(() => {
+    if (sections) return sections;
+    const sampleRole = roles.find((name) => name === role);
+    return preview && sampleRole
+      ? groups
+          .flatMap(([, ...items]) => items)
+          .filter((name) => allowed(sampleRole, name))
+      : [];
+  }, [sections, preview, role]);
   const canSave = preview || storage;
-  const quick = actions.filter(([, s]) => allowed(role, s) && (canSave || !editable.includes(s)));
+  const quick = actions.filter(
+    ([, s]) => options.includes(s) && (canSave || !editable.includes(s)),
+  );
   useEffect(() => {
     const sync = () => {
       const key = location.hash.slice(1);
-      setSection(
-        groups
-          .flatMap(([, ...items]) => items)
-          .find((s) => slug(s) === key && allowed(role, s)) ?? "Dashboard",
-      );
+      setSection(options.find((s) => slug(s) === key) ?? "Dashboard");
       setMobile(false);
       setPopup("");
     };
@@ -109,7 +112,7 @@ export function Workspace({
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", sync);
     };
-  }, [role, preview]);
+  }, [options, preview]);
   function navigate(s: string) {
     const hash = "#" + slug(s);
     if (location.hash !== hash) window.history.pushState(null, "", hash);
@@ -191,11 +194,11 @@ export function Workspace({
           </div>
           <Stats
             preview={preview}
-            clientAccess={allowed(role, "Client Inquiries")}
+            clientAccess={options.includes("Client Inquiries")}
             navigate={navigate}
           />
           <div className="feature-grid">
-            {allowed(role, "Analytics") && <Analytics preview={preview} />}
+            {options.includes("Analytics") && <Analytics preview={preview} />}
             <section className="cms-panel">
               <div className="panel-heading">
                 <div>
@@ -207,9 +210,11 @@ export function Workspace({
               {actionButtons()}
             </section>
           </div>
-          {allowed(role, "Client Inquiries") && <Inquiries preview={preview} />}
-          {allowed(role, "Bookings") && <Bookings preview={preview} />}
-          {allowed(role, "Portfolio") && <Portfolio />}
+          {options.includes("Client Inquiries") && (
+            <Inquiries preview={preview} />
+          )}
+          {options.includes("Bookings") && <Bookings preview={preview} />}
+          {options.includes("Portfolio") && <Portfolio />}
         </>
       );
     if (section === "Analytics") return <Analytics preview={preview} />;
@@ -220,6 +225,11 @@ export function Workspace({
       return (
         <section className="cms-panel">
           <h2>Account details</h2>
+          {!preview && (
+            <Link href="/admin/account">
+              Manage profile, devices and security ?
+            </Link>
+          )}
           <Details
             data={{
               Email: email,
@@ -233,6 +243,7 @@ export function Workspace({
       return (
         <section className="cms-panel">
           <h2>Draft activity</h2>
+          {!preview && <Link href="/admin/users">View security events ?</Link>}
           {logs.length ? (
             logs.map((l, i) => (
               <p className="record" key={i}>
@@ -242,6 +253,13 @@ export function Workspace({
           ) : (
             <p className="cms-empty">Draft changes will appear here.</p>
           )}
+        </section>
+      );
+    if (section === "Users & Roles" && !preview)
+      return (
+        <section className="cms-panel">
+          <h2>Users and permissions</h2>
+          <Link href="/admin/users">Manage users and access ?</Link>
         </section>
       );
     if (section === "Users & Roles")
@@ -301,7 +319,10 @@ export function Workspace({
     return (
       <>
         {(section === "Portfolio" || section === "Photography Gallery") && (
-          <Portfolio full edit={canSave ? (t, b) => openEditor(section, t, b) : undefined} />
+          <Portfolio
+            full
+            edit={canSave ? (t, b) => openEditor(section, t, b) : undefined}
+          />
         )}
         <section className="cms-panel">
           <div className="panel-heading">
@@ -329,15 +350,22 @@ export function Workspace({
               <div className="draft-row" key={d.id}>
                 <div>
                   <b>{d.title}</b>
-                  <small>{d.archived ? "Archived" : "Draft"} · {d.date.slice(0, 10)}</small>
+                  <small>
+                    {d.archived ? "Archived" : "Draft"} · {d.date.slice(0, 10)}
+                  </small>
                 </div>
                 <button onClick={() => viewDraft(d)}>Preview</button>
-                {!d.archived && <button
-                  onClick={() => openEditor(section, d.title, d.body, d.id)}
+                {!d.archived && (
+                  <button
+                    onClick={() => openEditor(section, d.title, d.body, d.id)}
+                  >
+                    Edit
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => save(d, false, !d.archived)}
                 >
-                  Edit
-                </button>}
-                <button disabled={busy} onClick={() => save(d, false, !d.archived)}>
                   {d.archived ? "Restore draft" : "Archive"}
                 </button>
                 <button disabled={busy} onClick={() => save(d, true)}>
@@ -391,12 +419,6 @@ export function Workspace({
       )}
       <aside className="cms-rail" aria-label="Studio navigation">
         <div className="rail-brand">
-          <Image
-            src={site.logo.reverseSrc}
-            alt="NP Films Production"
-            width={65}
-            height={56}
-          />
           <div>
             NP Films<small>Studio management</small>
           </div>
@@ -410,7 +432,7 @@ export function Workspace({
         </div>
         <nav>
           {groups.map(([group, ...items]) => {
-            const available = items.filter((s) => allowed(role, s));
+            const available = items.filter((s) => options.includes(s));
             if (!available.length) return null;
             return (
               <div className="nav-group" key={group}>

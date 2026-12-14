@@ -1,20 +1,40 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Photo, type Frame } from "./Photo";
 
 const scenes = [
-  { frame: "embrace", label: "Wedding stories" },
-  { frame: "couple", label: "Engagements" },
-  { frame: "vows", label: "Ceremony details" },
+  { src: "/home/arati-rabin.webp", label: "Arati & Rabin" },
+  { src: "/home/couple.jpg", label: "Engagements" },
+  { src: "/home/vows.jpg", label: "Ceremony details" },
 ] as const;
 
 export function Hero() {
   const [active, setActive] = useState(0);
-  return <section className="hp-hero" aria-labelledby="home-title">
-    {scenes.map(({ frame }, i) => <div key={frame} className="hp-scene" data-active={active === i} aria-hidden="true">
-      <Photo frame={frame} sizes="100vw" preload={i === 0}/>
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(true);
+  const hero = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (paused || reduced) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && (hero.current?.getBoundingClientRect().bottom ?? 0) > 0) {
+        setActive(index => (index + 1) % scenes.length);
+      }
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [paused, reduced]);
+  return <section ref={hero} className="hp-hero" aria-labelledby="home-title">
+    {scenes.map(({ src }, i) => <div key={src} className="hp-scene" data-active={active === i} aria-hidden="true">
+      <Image src={src} alt="" fill sizes="(max-width: 720px) 100vw, 62vw" preload={i === 0}/>
     </div>)}
     <div className="hp-hero-inner shell">
       <p className="hp-kicker">Dallas, Texas — Photography &amp; Cinematography</p>
@@ -23,7 +43,10 @@ export function Hero() {
       <div className="hp-actions"><Link className="hp-button" href="/portfolio">Explore Our Work <span aria-hidden="true">↗</span></Link><Link className="hp-ghost" href="/booking">Book a Consultation</Link></div>
     </div>
     <div className="hp-hero-foot shell"><a href="#studio">↓ &nbsp; Scroll to explore</a>
-      <div role="group" aria-label="Choose a hero photograph">{scenes.map(({ label }, i) => <button key={label} aria-label={label} aria-pressed={i === active} onClick={() => setActive(i)}>0{i + 1}</button>)}</div>
+      <div role="group" aria-label="Slideshow controls">
+        {!reduced && <button aria-label={paused ? "Resume slideshow" : "Pause slideshow"} onClick={() => setPaused(!paused)}>{paused ? "▶" : "Ⅱ"}</button>}
+        {scenes.map(({ label }, i) => <button key={label} aria-label={label} aria-pressed={i === active} onClick={() => { setActive(i); setPaused(true); }}>0{i + 1}</button>)}
+      </div>
     </div>
   </section>;
 }

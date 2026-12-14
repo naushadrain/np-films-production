@@ -1,23 +1,19 @@
 "use server";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
-import { authenticate, clearSession, session } from "@/lib/admin-session";
-import { allowed, editable, type Draft } from "@/lib/admin-model";
+import { principal } from "@/lib/auth/access";
+import { workspaceSections } from "@/lib/auth/policy";
+import { getAuth } from "@/lib/auth/server";
+import { headers } from "next/headers";
+import { authDb } from "@/db/auth-client";
+import { writeAudit } from "@/lib/auth/store";
+import { editable, type Draft } from "@/lib/admin-model";
 import { appendEntry, records } from "@/lib/admin-records";
 
-export async function login(_: string, data: FormData) {
-  if (
-    !(await authenticate(
-      String(data.get("email") ?? ""),
-      String(data.get("password") ?? ""),
-    ))
-  ) {
-    return "Sign-in failed. Check your credentials or open the studio preview.";
-  }
-  redirect("/admin/dashboard");
-}
 export async function logout() {
-  await clearSession();
+  const actor = await principal();
+  await getAuth().api.signOut({ headers: await headers() });
+  if (actor) await writeAudit(authDb(), "logout", actor.user.id);
   redirect("/admin/login");
 }
 export async function changeDraft(
@@ -28,8 +24,14 @@ export async function changeDraft(
   remove = false,
   archived = false,
 ) {
-  const user = await session();
-  if (!user || !editable.includes(section) || !allowed(user.role, section))
+  const user = await principal();
+  const sections = workspaceSections(user?.rights ?? []);
+  if (
+    !user ||
+    user.needsFactor ||
+    !editable.includes(section) ||
+    !sections.includes(section)
+  )
     throw new Error("Access denied.");
   if (
     typeof title !== "string" ||
@@ -37,14 +39,16 @@ export async function changeDraft(
     title.length > 140 ||
     typeof body !== "string" ||
     body.length > 8000 ||
-    typeof remove !== "boolean" || typeof archived !== "boolean" ||
-    (id !== undefined && (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id))) ||
+    typeof remove !== "boolean" ||
+    typeof archived !== "boolean" ||
+    (id !== undefined &&
+      (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id))) ||
     ((remove || archived) && !id)
   )
     throw new Error("Invalid draft.");
   if (
     id &&
-    !(await records(user.role)).drafts.some(
+    !(await records(sections)).drafts.some(
       (d) => d.id === id && d.section === section,
     )
   )
@@ -60,7 +64,7 @@ export async function changeDraft(
   await appendEntry({
     action: remove ? "Removed" : "Saved",
     draft,
-    actor: user.email,
+    actor: user.user.email,
   });
   return draft;
 }

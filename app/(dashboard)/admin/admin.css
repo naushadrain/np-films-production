@@ -1,6 +1,3 @@
-body:has(.studio-admin) > :is(.site-header, .site-footer) {
-  display: none;
-}
 .studio-admin {
   --paper: #f6f4ed;
   --line: #d8d8cd;
@@ -14,37 +11,17 @@ body:has(.studio-admin) > :is(.site-header, .site-footer) {
   outline: 3px solid #938047;
   outline-offset: 3px;
 }
-.admin-bar,
 .admin-submit {
   display: flex;
   align-items: center;
-}
-.admin-bar,
-.admin-submit {
   justify-content: space-between;
 }
-.admin-bar {
-  background: var(--forest);
-  color: white;
-  padding: 18px clamp(20px, 6vw, 100px);
-}
-.admin-brand {
-  font:
-    600 26px var(--font-playfair),
-    serif;
-}
-.admin-label,
-.admin-brand span {
+.admin-label {
   font:
     600 11px var(--font-space),
     sans-serif;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-}
-.admin-brand span {
-  display: block;
-  font-size: 9px;
-  text-align: center;
 }
 .studio-admin h1,
 .studio-admin h2 {
@@ -58,24 +35,56 @@ body:has(.studio-admin) > :is(.site-header, .site-footer) {
   margin: 9px 0;
 }
 .studio-admin:has(.admin-login) {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  min-height: auto;
+  background: #f7f4ed;
+  color: #231f1c;
 }
 .admin-login {
   display: grid;
-  place-items: center;
-  padding: 32px 16px;
+  grid-template-columns: 1.08fr 1fr;
+  align-items: center;
+  gap: clamp(2rem, 7vw, 7rem);
+  width: min(90%, 68rem);
+  margin-inline: auto;
+  padding-block: clamp(2rem, 5vw, 5rem);
+}
+.login-print {
+  position: relative;
+  isolation: isolate;
+  height: clamp(30rem, 45vw, 39rem);
+  overflow: hidden;
+  background: #30241c;
+}
+.login-print img {
+  object-fit: cover;
+  object-position: center 28%;
+}
+.login-print figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 4rem 1.8rem 1.4rem;
+  color: white;
+  background: linear-gradient(transparent, #1d100ec9);
+  font: 400 1.65rem var(--font-playfair), Georgia, serif;
 }
 .admin-login-panel {
-  width: min(100%, 480px);
-  padding: clamp(24px, 5vw, 44px);
-  background: #fdfcf8;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 10px 32px rgb(36 58 48 / 7%);
+  width: min(100%, 25rem);
+  justify-self: center;
+}
+.admin-login-panel .admin-label {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.admin-login-panel .admin-label::before {
+  content: "";
+  width: 2rem;
+  height: 2px;
+  background: var(--brand-red);
 }
 .admin-login-panel h1 {
-  font-size: clamp(36px, 5vw, 54px);
+  margin-block: .85rem;
+  font-size: clamp(2.8rem, 5vw, 4.7rem);
 }
 .admin-muted {
   color: #556059;
@@ -116,24 +125,37 @@ body:has(.studio-admin) > :is(.site-header, .site-footer) {
 .admin-submit {
   margin-top: 18px;
   border-radius: 4px;
-  background: var(--forest);
+  background: var(--ink);
   color: white;
   padding: 15px 18px;
   cursor: pointer;
 }
 .admin-submit:hover {
-  background: #345440;
+  background: #403531;
 }
-.studio-admin:has(.admin-login) {
-  --forest: var(--ink);
-  --paper: #f6f5f2;
-  color: var(--ink);
+.admin-submit:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+.admin-form [role="alert"] {
+  color: #912d22;
+  margin-top: .4rem;
 }
 .preview-link {
   text-align: center;
   text-decoration: underline;
   text-underline-offset: 3px;
   padding: 8px;
+}
+@media (max-width: 720px) {
+  .admin-login {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    width: min(90%, 30rem);
+  }
+  .admin-login-panel { grid-row: 1; width: 100%; }
+  .login-print { height: clamp(14rem, 60vw, 21rem); }
+  .admin-form input { font-size: 1rem; }
 }
 .admin-loading {
   display: grid;
@@ -142,6 +164,21 @@ body:has(.studio-admin) > :is(.site-header, .site-footer) {
   background: #f6f5f2;
   min-height: 80vh;
 }
+.auth-card {
+  width: min(92%, 42rem);
+  margin: 3rem auto;
+  padding: clamp(1.3rem,4vw,3rem);
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.auth-card h2 { margin-top: 2rem; font-size: 1.65rem; }
+.auth-card .admin-form { margin: 1rem 0 2rem; }
+.auth-card select { max-width: 100%; padding: .65rem; border: 1px solid #a6ada3; background: white; }
+.auth-password, .admin-form label > input:not([type=checkbox]), .admin-form label > select { display: block; margin-top: .35rem; }
+.admin-form input[type=checkbox] { width: auto; }
+.auth-links { display: flex; flex-wrap: wrap; gap: .85rem; margin-top: 1rem; }
+.auth-links a, .auth-card > a { text-decoration: underline; text-underline-offset: 3px; }
 .admin-loading i {
   display: block;
   border-radius: 8px;

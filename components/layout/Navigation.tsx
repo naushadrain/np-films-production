@@ -4,6 +4,7 @@ import { DestinationLink } from "./DestinationLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { menu } from "@/config/navigation";
+import { useAutoHideHeader } from "./useAutoHideHeader";
 
 interface NavigationProps { drawerBrand: ReactNode; drawerExtras: ReactNode }
 
@@ -98,12 +99,6 @@ function NavigationControls({ drawerBrand, drawerExtras, pathname }: NavigationP
 
 export function Navigation(props: NavigationProps) {
   const pathname = usePathname();
-  useEffect(() => {
-    const header = document.getElementById("site-top");
-    function update() { header?.toggleAttribute("data-scrolled", window.scrollY > 8); }
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, []);
+  useAutoHideHeader("site-top", pathname);
   return <NavigationControls key={pathname} pathname={pathname} {...props}/>;
 }
