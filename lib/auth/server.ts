@@ -1,10 +1,10 @@
-/** Lazy Better Auth runtime. Authenticator keys and OAuth credentials are encrypted by the library. */
+/** Lazy Better Auth runtime. OAuth credentials are encrypted by the library. */
 import "server-only";
 import { betterAuth, APIError } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { nextCookies } from "better-auth/next-js";
-import { and, eq, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { authDb, type AuthDb } from "../../db/auth-client";
 import * as schema from "../../db/schema";
 import { readAuthEnvironment } from "../../config/auth-env";
@@ -21,7 +21,7 @@ export function createStudioAuth(
   const origin = env.BETTER_AUTH_URL;
   async function notifyChange(
     user: { id: string; email: string },
-    kind: "security" | "password",
+    kind: "password",
   ) {
     try {
       await mail(user.email, kind);
@@ -37,7 +37,7 @@ export function createStudioAuth(
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     telemetry: { enabled: false },
     logger: { disabled: true },
-    plugins: [...authModel.plugins, nextCookies()],
+    plugins: [nextCookies()],
     advanced: {
       useSecureCookies: origin.startsWith("https:"),
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
@@ -114,14 +114,6 @@ export function createStudioAuth(
               !u.emailVerified
             )
               throw new APIError("FORBIDDEN");
-            return {
-              data: {
-                ...data,
-                secondFactor:
-                  ctx?.path === "/two-factor/verify-totp" ||
-                  ctx?.path === "/two-factor/verify-backup-code",
-              },
-            };
           },
         },
         delete: {
@@ -139,18 +131,12 @@ export function createStudioAuth(
         const failed =
           returned instanceof APIError ||
           (returned instanceof Response && !returned.ok);
-        const verification = [
-          "/two-factor/verify-totp",
-          "/two-factor/verify-backup-code",
-        ].includes(ctx.path);
         if (ctx.path === "/sign-in/email" && failed)
           await writeAudit(db, "login.failed");
         if (failed) return;
         if (
           fresh &&
-          (verification ||
-            ctx.path === "/sign-in/email" ||
-            ctx.path.startsWith("/callback/"))
+          (ctx.path === "/sign-in/email" || ctx.path.startsWith("/callback/"))
         ) {
           await db
             .update(schema.user)
@@ -158,58 +144,12 @@ export function createStudioAuth(
             .where(eq(schema.user.id, fresh.user.id));
           await writeAudit(db, "login.success", fresh.user.id);
         }
-        // A final credential session for an enrolled user exists only if the plugin
-        // accepted its signed trusted-device cookie. OAuth never takes this branch.
-        const trustedSignIn =
-          ctx.path === "/sign-in/email" && fresh?.user.twoFactorEnabled;
-        if ((verification || trustedSignIn) && actor) {
-          const current = fresh?.session ?? ctx.context.session?.session;
-          if (current)
-            await db
-              .update(schema.session)
-              .set({ secondFactor: true })
-              .where(eq(schema.session.id, current.id));
-          if (
-            ctx.context.session?.user.twoFactorEnabled === false &&
-            fresh?.user.twoFactorEnabled
-          ) {
-            await writeAudit(db, "two-factor.enabled", actor.id);
-          }
-        }
-        if (ctx.path === "/two-factor/disable" && actor) {
-          const current = fresh?.session ?? ctx.context.session?.session;
-          await db
-            .delete(schema.session)
-            .where(
-              current
-                ? and(
-                    eq(schema.session.userId, actor.id),
-                    ne(schema.session.id, current.id),
-                  )
-                : eq(schema.session.userId, actor.id),
-            );
+        if (actor && ctx.path === "/change-password") {
+          await writeAudit(db, "change-password", actor.id);
           await db
             .delete(schema.verification)
             .where(eq(schema.verification.value, actor.id));
-        }
-        if (
-          actor &&
-          [
-            "/change-password",
-            "/two-factor/disable",
-            "/two-factor/generate-backup-codes",
-            "/two-factor/enable",
-          ].includes(ctx.path)
-        ) {
-          await writeAudit(db, ctx.path.slice(1), actor.id);
-          if (ctx.path === "/change-password")
-            await db
-              .delete(schema.verification)
-              .where(eq(schema.verification.value, actor.id));
-          await notifyChange(
-            actor,
-            ctx.path === "/change-password" ? "password" : "security",
-          );
+          await notifyChange(actor, "password");
         }
       }),
     },

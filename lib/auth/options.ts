@@ -1,6 +1,5 @@
 /** Schema-affecting settings shared verbatim by the runtime and Better Auth's offline generator. */
 import type { BetterAuthOptions } from "better-auth";
-import { twoFactor } from "better-auth/plugins/two-factor";
 
 export const authModel = {
   appName: "NP Films",
@@ -33,14 +32,7 @@ export const authModel = {
     customRules: {
       "/sign-in/email": { window: 300, max: 8 },
       "/request-password-reset": { window: 300, max: 4 },
-      "/two-factor/*": { window: 60, max: 5 },
       "/send-verification-email": { window: 300, max: 4 },
     },
   },
-  plugins: [
-    twoFactor({
-      issuer: "NP Films",
-      backupCodeOptions: { storeBackupCodes: "encrypted" },
-    }),
-  ],
 } satisfies BetterAuthOptions;

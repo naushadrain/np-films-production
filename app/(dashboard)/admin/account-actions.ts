@@ -33,7 +33,6 @@ async function confirmPassword(value: unknown) {
   const actor = await principal();
   if (
     !actor ||
-    actor.needsFactor ||
     !(await withinLimit(
       authDb(),
       readAuthEnvironment().BETTER_AUTH_SECRET,
@@ -110,7 +109,7 @@ export async function verifyMailbox(
 export async function saveProfile(_: Result, data: FormData): Promise<Result> {
   try {
     const actor = await principal();
-    if (!actor || actor.needsFactor) return fail();
+    if (!actor) return fail();
     const input = z
       .object({
         name: z.string().trim().min(1).max(100),
@@ -227,8 +226,6 @@ export async function manageAccess(_: Result, data: FormData): Promise<Result> {
             eq(s.session.id, actor.sessionId),
             eq(s.user.id, actor.user.id),
             eq(s.user.status, "active"),
-            eq(s.user.twoFactorEnabled, true),
-            eq(s.session.secondFactor, true),
             gt(s.session.expiresAt, new Date()),
           ),
         );

@@ -8,9 +8,7 @@ import { principal } from "@/lib/auth/access";
 import { z } from "zod";
 const email = z.email().max(254).toLowerCase(),
   password = z.string().min(1).max(128);
-const confirmation = z.object({ password }),
-  mailbox = z.object({ email }),
-  trustDevice = z.boolean().optional();
+const mailbox = z.object({ email });
 const inputs: Record<string, z.ZodType<Record<string, unknown>>> = {
   "refresh-session": z.object({}),
   "sign-in/email": z.object({ email, password }),
@@ -24,17 +22,6 @@ const inputs: Record<string, z.ZodType<Record<string, unknown>>> = {
   "change-password": z.object({
     currentPassword: password,
     newPassword: password.min(12),
-  }),
-  "two-factor/enable": confirmation,
-  "two-factor/disable": confirmation,
-  "two-factor/generate-backup-codes": confirmation,
-  "two-factor/verify-totp": z.object({
-    code: z.string().regex(/^\d{6}$/),
-    trustDevice,
-  }),
-  "two-factor/verify-backup-code": z.object({
-    code: z.string().min(1).max(80),
-    trustDevice,
   }),
 };
 const reply = (data: unknown, status = 200) =>
@@ -75,25 +62,8 @@ export async function POST(request: Request) {
       candidate && isIP(candidate) ? candidate : "127.0.0.1",
     );
     headers.delete("content-length");
-    if (
-      [
-        "two-factor/enable",
-        "two-factor/disable",
-        "two-factor/generate-backup-codes",
-        "change-password",
-      ].includes(path)
-    ) {
-      const actor = await principal();
-      if (
-        !actor ||
-        (actor.needsFactor &&
-          (actor.user.twoFactorEnabled || path !== "two-factor/enable"))
-      )
-        return reply(
-          { error: "Verify your session before changing security settings." },
-          403,
-        );
-    }
+    if (path === "change-password" && !(await principal()))
+      return reply({ error: "Sign in again to change your password." }, 403);
     if (
       path === "sign-in/email" &&
       typeof body.email === "string" &&
@@ -149,14 +119,7 @@ export async function POST(request: Request) {
           ? "Too many attempts. Try again later."
           : "Unable to complete this request. Check your details and try again.";
     else {
-      if (data.twoFactorRedirect) safe.twoFactorRedirect = true;
       if (path === "sign-in/social") safe.url = data.url;
-      if (path === "two-factor/enable") safe.totpURI = data.totpURI;
-      if (
-        path === "two-factor/enable" ||
-        path === "two-factor/generate-backup-codes"
-      )
-        safe.backupCodes = data.backupCodes;
     }
     const response = reply(safe, result.status);
     for (const cookie of result.headers.getSetCookie())

@@ -2,9 +2,11 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { articles, faqs } from "@/config/editorial";
-import { Photo, frames, type Frame } from "@/components/home/Photo";
+import { Photo } from "@/components/home/Photo";
+import Image from "next/image";
+import type { PortfolioImage } from "@/config/portfolio";
 
-export function Gallery({ images }: { images: Frame[] }) {
+export function Gallery({ images }: { images: PortfolioImage[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(0);
   function move(by: number) {
@@ -13,17 +15,17 @@ export function Gallery({ images }: { images: Frame[] }) {
   return (
     <>
       <div className="ed-gallery">
-        {images.map((f, i) => (
+        {images.map((image, i) => (
           <button
             className="ed-image"
-            key={f}
-            aria-label={"Enlarge: " + frames[f]}
+            key={image.url}
+            aria-label={"Enlarge: " + (image.alt || "photo " + (i + 1))}
             onClick={() => {
               setIndex(i);
               dialog.current?.showModal();
             }}
           >
-            <Photo frame={f} />
+            <Image src={image.url} alt={image.alt} fill sizes="(max-width: 720px) 100vw, 50vw" />
           </button>
         ))}
       </div>
@@ -43,11 +45,11 @@ export function Gallery({ images }: { images: Frame[] }) {
           <button onClick={() => dialog.current?.close()}>Close ×</button>
         </div>
         <div className="ed-large">
-          <Photo frame={images[index]} sizes="100vw" />
+          <Image src={images[index].url} alt={images[index].alt} fill sizes="100vw" />
         </div>
         <div className="ed-controls">
           {images.length > 1 && <button onClick={() => move(-1)}>← Previous</button>}
-          <p>{frames[images[index]]}</p>
+          <p>{images[index].alt}</p>
           {images.length > 1 && <button onClick={() => move(1)}>Next →</button>}
         </div>
       </dialog>

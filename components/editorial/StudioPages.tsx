@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { paragraphs, type AboutContent } from "@/lib/about-page";
-import { articles, packages, processSteps, studies } from "@/config/editorial";
+import { articles, packages, processSteps } from "@/config/editorial";
+import type { PortfolioProject } from "@/config/portfolio";
 import { StudyGrid } from "./Collections";
 import { Share } from "./Interactive";
 
 /** Content is managed from the studio dashboard (About Us section). */
-export function About({ content: c }: { content: AboutContent }) {
+export function About({ content: c, projects }: { content: AboutContent; projects: PortfolioProject[] }) {
   const external = /^https:\/\//.test(c.linkHref);
   return (
     <>
@@ -26,10 +27,10 @@ export function About({ content: c }: { content: AboutContent }) {
       </div>
       <h2>{c.valuesHeading}</h2>
       {paragraphs(c.valuesBody).map((p, i) => <p key={i}>{p}</p>)}
-      {c.portfolioHeading && (
+      {c.portfolioHeading && projects.length > 0 && (
         <>
           <h2>{c.portfolioHeading}</h2>
-          <StudyGrid items={studies.slice(0, 2)} />
+          <StudyGrid items={projects.slice(0, 2)} />
         </>
       )}
       {c.linkLabel && c.linkHref && (external

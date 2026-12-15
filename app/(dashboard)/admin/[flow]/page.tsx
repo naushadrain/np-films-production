@@ -1,11 +1,10 @@
-/** Public account recovery, invitation and second-factor screens share the studio form design. */
+/** Public account recovery, and invitation screens share the studio form design. */
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ActionForm,
   AuthForm,
-  Challenge,
   EmailField,
   FragmentToken,
   PasswordField,
@@ -17,7 +16,6 @@ const headings = {
   "reset-password": "Choose a new password",
   "verify-email": "Verify your email",
   "resend-verification": "Resend verification",
-  "two-factor": "Verify your sign-in",
 };
 export function generateStaticParams() {
   return Object.keys(headings).map((flow) => ({ flow }));
@@ -79,7 +77,6 @@ async function Screen({ params }: { params: Promise<{ flow: string }> }) {
           />
         </AuthForm>
       )}
-      {flow === "two-factor" && <Challenge trust />}
       <Link className="preview-link" href="/admin/login">
         Back to sign in
       </Link>

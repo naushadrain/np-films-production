@@ -60,8 +60,8 @@ async function run() {
     await writeAudit(db, "role.bootstrap", undefined, created.user.id);
     console.log(
       offline
-        ? "Administrator created and marked verified (development, no email sent). Sign in and enroll an authenticator."
-        : "Administrator created. Verify the mailbox and enroll an authenticator.",
+        ? "Administrator created and marked verified (development, no email sent). Sign in at /admin/login."
+        : "Administrator created. Verify the mailbox, then sign in at /admin/login.",
     );
   } finally {
     await db.$client.end();

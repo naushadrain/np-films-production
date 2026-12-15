@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { pages } from "@/config/pages";
+import { pages, type PageInfo } from "@/config/pages";
 import { site } from "@/config/site";
 import { metadataFor, origin } from "@/config/seo";
-import { articles, categories, films, services, studies } from "@/config/editorial";
+import { articles, categories, films, services } from "@/config/editorial";
+import type { PortfolioProject } from "@/config/portfolio";
+import { publishedProjects } from "@/lib/portfolio";
 import { Photo } from "@/components/home/Photo";
 import { Contacts, SocialLinks } from "@/components/layout/Brand";
 import {
@@ -27,9 +29,27 @@ type Props = { params: Promise<{ path: string[] }> };
 export function generateStaticParams() {
   return pages.map((p) => ({ path: p.path.slice(1).split("/") }));
 }
-async function lookup(params: Props["params"]) {
-  const path = "/" + (await params).path.join("/");
-  return pages.find((p) => p.path === path) ?? notFound();
+async function lookup(params: Props["params"]): Promise<PageInfo> {
+  const segments = (await params).path;
+  const path = "/" + segments.join("/");
+  const info = pages.find((p) => p.path === path);
+  const [area, slug] = segments;
+  if (area === "portfolio" && slug && segments.length === 2) {
+    const projects = await publishedProjects();
+    // A category page borrows the cover of its first project.
+    if (info) return { ...info, image: projects.find((p) => p.category === slug)?.images[0].url };
+    const project = projects.find((p) => p.slug === slug);
+    if (project)
+      return {
+        path,
+        title: project.title,
+        label: "Portfolio · " + project.category,
+        description: project.summary,
+        frame: "camera",
+        image: project.images[0].url,
+      };
+  }
+  return info ?? notFound();
 }
 export async function generateMetadata({ params }: Props) {
   const info = await lookup(params);
@@ -37,31 +57,39 @@ export async function generateMetadata({ params }: Props) {
   const about = await aboutContent();
   return metadataFor({ ...info, title: about.heroTitle, description: about.heroDescription });
 }
-function Content({ parts, about }: { parts: string[]; about?: AboutContent }) {
+function Content({
+  parts,
+  about,
+  projects,
+}: {
+  parts: string[];
+  about?: AboutContent;
+  projects: PortfolioProject[];
+}) {
   const [area, slug] = parts;
   switch (area) {
     case "services":
       return slug ? (
-        <ServiceDetail service={services.find((s) => s.slug === slug)!} />
+        <ServiceDetail service={services.find((s) => s.slug === slug)!} projects={projects} />
       ) : (
         <ServiceList />
       );
     case "portfolio":
       return !slug || categories.includes(slug) ? (
-        <Portfolio category={slug} />
+        <Portfolio category={slug} projects={projects} />
       ) : (
-        <Project study={studies.find((s) => s.slug === slug)!} />
+        <Project project={projects.find((p) => p.slug === slug)!} projects={projects} />
       );
     case "films":
       return !slug || slug === "wedding-films" ? (
         <FilmList />
       ) : (
-        <FilmDetail film={films.find((f) => f.slug === slug)!} />
+        <FilmDetail film={films.find((f) => f.slug === slug)!} projects={projects} />
       );
     case "experience":
       return <Experience />;
     case "about":
-      return <About content={about!} />;
+      return <About content={about!} projects={projects} />;
     case "packages":
       return <Packages />;
     case "faq":
@@ -107,6 +135,10 @@ async function StudioPage({ params }: Props) {
   const isService = parts[0] === "services" && !!parts[1];
   const motionHero = info.path === "/films" || info.path === "/services/wedding-cinematography";
   const about = info.path === "/about" ? await aboutContent() : undefined;
+  const projects = await publishedProjects();
+  const cover = about
+    ? { src: about.heroImageUrl, alt: about.heroImageAlt }
+    : info.image && { src: info.image, alt: "" };
   const header = about
     ? { label: about.heroLabel, title: about.heroTitle, description: about.heroDescription }
     : info;
@@ -128,8 +160,8 @@ async function StudioPage({ params }: Props) {
         />
       )}
       <header className={"ed-cover" + (motionHero ? " ed-motion-cover" : "")}>
-        {about ? (
-          <Image src={about.heroImageUrl} alt={about.heroImageAlt} fill sizes="100vw" preload />
+        {cover ? (
+          <Image src={cover.src} alt={cover.alt} fill sizes="100vw" preload />
         ) : (
           <Photo frame={info.frame} sizes="100vw" preload />
         )}
@@ -141,7 +173,7 @@ async function StudioPage({ params }: Props) {
         </div>
       </header>
       <div className="shell ed-body">
-        <Content parts={parts} about={about} />
+        <Content parts={parts} about={about} projects={projects} />
       </div>
     </article>
   );

@@ -1,21 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
-import { films, studies } from "@/config/editorial";
+import { films } from "@/config/editorial";
+import type { PortfolioProject } from "@/config/portfolio";
 import { bookings, examples } from "./Sample";
 import { Icon, type IconName } from "./Icons";
 export function Stats({
   preview,
   clientAccess,
   navigate,
+  projects,
 }: {
+  projects: PortfolioProject[];
   preview: boolean;
   clientAccess: boolean;
   navigate: (name: string) => void;
 }) {
+  const published = projects.filter((p) => p.published).length;
   const tiles: [string, number | string, IconName, string, string, string][] = [
     [
       "Portfolio projects",
-      studies.length,
+      published,
       "folder",
       "Public catalog",
       "Portfolio",
@@ -23,7 +27,7 @@ export function Stats({
     ],
     [
       "Photo galleries",
-      studies.length,
+      published,
       "camera",
       "Public catalog",
       "Photography Gallery",
@@ -114,7 +118,8 @@ export function Stats({
   );
 }
 import { sampleMonthlyVisitors, priorMonthlyVisitors } from "./Analytics";
-export function Hero() {
+export function Hero({ projects }: { projects: PortfolioProject[] }) {
+  const featured = projects.find((p) => p.published);
   return (
     <div className="studio-hero">
       <Image
@@ -131,16 +136,20 @@ export function Hero() {
         <h1>Studio overview</h1>
         <p>Stories that live forever.</p>
       </div>
-      <Link href={"/portfolio/" + studies[0].slug} className="hero-link">
-        Featured study <b>{studies[0].title} ↗</b>
-      </Link>
+      {featured && (
+        <Link href={"/portfolio/" + featured.slug} className="hero-link">
+          Featured project <b>{featured.title} ↗</b>
+        </Link>
+      )}
     </div>
   );
 }
 export function Portfolio({
   full,
   edit,
+  projects,
 }: {
+  projects: PortfolioProject[];
   full?: boolean;
   edit?: (title: string, story: string) => void;
 }) {
@@ -154,11 +163,11 @@ export function Portfolio({
         <span className="tag">Public catalog</span>
       </div>
       <div className="project-grid">
-        {studies.slice(0, full ? studies.length : 3).map((s) => (
+        {projects.filter((s) => s.published).slice(0, full ? undefined : 3).map((s) => (
           <article key={s.slug}>
             <Link href={"/portfolio/" + s.slug}>
               <Image
-                src={"/home/" + s.frames[0] + ".jpg"}
+                src={s.images[0].url}
                 width={410}
                 height={230}
                 alt={s.title}
@@ -169,7 +178,7 @@ export function Portfolio({
             {edit && (
               <button
                 className="text-btn"
-                onClick={() => edit(s.title, s.story)}
+                onClick={() => edit(s.title, s.summary)}
               >
                 Edit a draft
               </button>

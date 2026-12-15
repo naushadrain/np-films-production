@@ -19,7 +19,6 @@ import { inviteUser, manageAccess } from "../account-actions";
 async function Directory() {
   const actor = await principal();
   if (!actor) redirect("/admin/login");
-  if (actor.needsFactor) redirect("/admin/account");
   const can = (p: string) => actor.rights.includes(p);
   if (!can("users.read") && !can("audit_logs.read")) redirect("/admin/account");
   const db = authDb();

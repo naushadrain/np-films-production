@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
-import { categories, films, services, studies, type Service, type Study } from "@/config/editorial";
+import { categories, films, services, type Service } from "@/config/editorial";
+import { usesStockPhotos, type PortfolioProject } from "@/config/portfolio";
 import { Photo } from "@/components/home/Photo";
 import { Gallery } from "./Interactive";
 
@@ -55,7 +57,14 @@ export function ServiceList() {
     </article>
   ));
 }
-export function ServiceDetail({ service: s }: { service: Service }) {
+export function ServiceDetail({
+  service: s,
+  projects,
+}: {
+  service: Service;
+  projects: PortfolioProject[];
+}) {
+  const related = projects.filter((p) => p.category === s.category);
   return (
     <>
       {s.chapters.map(([title, copy]) => (
@@ -64,8 +73,12 @@ export function ServiceDetail({ service: s }: { service: Service }) {
           <p>{copy}</p>
         </section>
       ))}
-      <h2>From the collection</h2>
-      <StudyGrid items={studies.filter((p) => p.category === s.category)} />
+      {related.length > 0 && (
+        <>
+          <h2>From the collection</h2>
+          <StudyGrid items={related.slice(0, 4)} />
+        </>
+      )}
       <div className="ed-links">
         <Link href="/packages">Explore package options</Link>
         {s.category === "weddings" && <Link href="/films/wedding-films">Watch wedding films</Link>}
@@ -78,22 +91,26 @@ export function ServiceDetail({ service: s }: { service: Service }) {
     </>
   );
 }
-export function StudyGrid({ items }: { items: Study[] }) {
+export function StudyGrid({ items }: { items: PortfolioProject[] }) {
   return (
     <div className="ed-grid">
       {items.map((s) => (
         <Link className="ed-tile" key={s.slug} href={"/portfolio/" + s.slug}>
           <div className="ed-image">
-            <Photo frame={s.frames[0]} />
+            <Image src={s.images[0].url} alt={s.images[0].alt} fill sizes="(max-width: 720px) 100vw, 50vw" />
           </div>
-          <small>{s.category} · Editorial study</small>
+          <small>
+            {s.category}
+            {usesStockPhotos(s) && " · Editorial study"}
+          </small>
           <h3>{s.title} ↗</h3>
         </Link>
       ))}
     </div>
   );
 }
-export function Portfolio({ category }: { category?: string }) {
+export function Portfolio({ category, projects }: { category?: string; projects: PortfolioProject[] }) {
+  const items = projects.filter((p) => !category || p.category === category);
   return (
     <>
       <nav className="ed-filters" aria-label="Photography categories">
@@ -107,40 +124,66 @@ export function Portfolio({ category }: { category?: string }) {
           </Link>
         ))}
       </nav>
-      <p className="ed-note">
-        Editorial previews use sample photographs courtesy of Pexels. Client collections will appear
-        with publication permission.
-      </p>
-      <StudyGrid items={studies.filter((s) => !category || s.category === category)} />
+      {items.some(usesStockPhotos) && (
+        <p className="ed-note">
+          Projects marked “Editorial study” use sample photographs courtesy of Pexels.
+        </p>
+      )}
+      {items.length > 0 ? (
+        <StudyGrid items={items} />
+      ) : (
+        <p>
+          New work is on its way. Until then, <Link href="/portfolio">see the full portfolio</Link>.
+        </p>
+      )}
     </>
   );
 }
-export function Project({ study }: { study: Study }) {
-  const i = studies.indexOf(study);
-  const service = services.find((s) => s.category === study.category)!;
+export function Project({ project, projects }: { project: PortfolioProject; projects: PortfolioProject[] }) {
+  const i = projects.findIndex((p) => p.id === project.id);
+  const others = projects.filter((p) => p.id !== project.id);
+  const service = services.find((s) => s.category === project.category);
   return (
     <>
-      <p className="ed-note">Editorial photography study · Sample imagery courtesy of Pexels</p>
-      <Gallery images={study.frames} />
+      {usesStockPhotos(project) && (
+        <p className="ed-note">Editorial photography study · Sample imagery courtesy of Pexels</p>
+      )}
+      {/* Cleaned by lib/rich-text.ts before it is stored. */}
+      {project.description && (
+        <div className="ed-rich" dangerouslySetInnerHTML={{ __html: project.description }} />
+      )}
+      <Gallery images={project.images} />
       <div className="ed-links">
-        <Link href={"/services/" + service.slug}>{service.name}</Link>
-        <BookingLink service={service.name} label="Book a Similar Session" />
+        {service ? (
+          <>
+            <Link href={"/services/" + service.slug}>{service.name}</Link>
+            <BookingLink service={service.name} label="Book a Similar Session" />
+          </>
+        ) : (
+          <Link className="ed-button" href="/booking">
+            Book a Session ↗
+          </Link>
+        )}
       </div>
-      <h2>Related photography</h2>
-      <StudyGrid
-        items={studies
-          .filter((s) => s !== study)
-          .sort(
-            (a, b) => Number(b.category === study.category) - Number(a.category === study.category),
-          )
-          .slice(0, 2)}
-      />
-      <nav className="ed-links" aria-label="Project navigation">
-        <Link href={"/portfolio/" + studies[(i + studies.length - 1) % studies.length].slug}>
-          ← Previous project
-        </Link>
-        <Link href={"/portfolio/" + studies[(i + 1) % studies.length].slug}>Next project →</Link>
-      </nav>
+      {others.length > 0 && (
+        <>
+          <h2>Related photography</h2>
+          <StudyGrid
+            items={[...others]
+              .sort(
+                (a, b) =>
+                  Number(b.category === project.category) - Number(a.category === project.category),
+              )
+              .slice(0, 2)}
+          />
+          <nav className="ed-links" aria-label="Project navigation">
+            <Link href={"/portfolio/" + projects[(i + projects.length - 1) % projects.length].slug}>
+              ← Previous project
+            </Link>
+            <Link href={"/portfolio/" + projects[(i + 1) % projects.length].slug}>Next project →</Link>
+          </nav>
+        </>
+      )}
     </>
   );
 }
@@ -164,7 +207,8 @@ export function FilmList() {
     </>
   );
 }
-export function FilmDetail({ film }: { film: (typeof films)[number] }) {
+export function FilmDetail({ film, projects }: { film: (typeof films)[number]; projects: PortfolioProject[] }) {
+  const gallery = projects.some((p) => p.slug === film.gallery) ? film.gallery : "weddings";
   const other = films.find((f) => f !== film)!;
   return (
     <>
@@ -176,7 +220,7 @@ export function FilmDetail({ film }: { film: (typeof films)[number] }) {
         sequence.
       </p>
       <div className="ed-links">
-        <Link href={"/portfolio/" + film.gallery}>Related photography gallery</Link>
+        <Link href={"/portfolio/" + gallery}>Related photography gallery</Link>
         <BookingLink service="Wedding Cinematography" label="Book Your Film" />
       </div>
       <h2>Also in the collection</h2>

@@ -24,25 +24,21 @@ export async function principal() {
     return null;
   const db = authDb();
   const [entry] = await db
-    .select({ proof: session.secondFactor })
+    .select({ id: session.id })
     .from(session)
     .where(eq(session.id, found.session.id));
   if (!entry) return null;
   const access = await identityGrants(db, found.user.id);
-  const needsFactor =
-    Boolean(access.rights.length || found.user.twoFactorEnabled) &&
-    !(entry.proof && found.user.twoFactorEnabled);
   return {
     user: found.user,
     sessionId: found.session.id,
     ...access,
-    needsFactor,
   };
 }
-/** All staff capabilities require an enrolled authenticator and a session carrying second-factor proof. */
+/** Staff capabilities require a live session and a current grant. */
 export async function requirePermission(permission: Permission) {
   const actor = await principal();
-  if (!actor || actor.needsFactor || !actor.rights.includes(permission))
+  if (!actor || !actor.rights.includes(permission))
     throw new Error("Access denied.");
   return actor;
 }

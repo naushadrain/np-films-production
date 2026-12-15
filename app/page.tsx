@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
-import { services, studies, faqs } from "@/config/editorial";
+import { services, faqs } from "@/config/editorial";
+import { usesStockPhotos } from "@/config/portfolio";
+import { publishedProjects } from "@/lib/portfolio";
 import { homeInfo } from "@/config/pages";
 import { metadataFor, origin } from "@/config/seo";
 import { Film, Hero } from "@/components/home/Showcase";
@@ -37,7 +39,8 @@ function Heading({ label, children }: { label: string; children: React.ReactNode
 }
 
 export default async function Home() {
-  const slides = await publishedSlides();
+  const [slides, projects] = await Promise.all([publishedSlides(), publishedProjects()]);
+  const featured = projects.slice(0, 4);
   const instagram = site.socials.instagramUSA ?? site.socials.instagramNepal;
   return (
     <div className="hp" data-home-hero>
@@ -115,13 +118,15 @@ export default async function Home() {
           <Heading label="Selected work">
             Stories worth <em>remembering.</em>
           </Heading>
-          <p className="hp-note">Portfolio preview · Temporary editorial photography</p>
+          {featured.some(usesStockPhotos) && (
+            <p className="hp-note">Portfolio preview · Includes temporary editorial photography</p>
+          )}
           <div className="hp-gallery">
-            {studies.slice(0, 4).map((s) => (
+            {featured.map((s) => (
               <Link key={s.slug} href={"/portfolio/" + s.slug}>
                 <figure>
                   <div className="hp-print">
-                    <Photo frame={s.frames[0]} />
+                    <Image src={s.images[0].url} alt={s.images[0].alt} fill sizes="50vw" />
                   </div>
                   <figcaption>
                     <span>{s.category}</span>

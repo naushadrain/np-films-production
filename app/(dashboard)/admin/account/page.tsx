@@ -9,46 +9,15 @@ import { session } from "@/db/schema";
 import {
   ActionForm,
   AuthForm,
-  Challenge,
   PasswordField,
 } from "@/components/auth/Forms";
 import { saveProfile, revokeDevices } from "../account-actions";
 import { logout } from "../actions";
 import { SessionRenewal } from "@/components/auth/SessionRenewal";
 
-function Enrollment() {
-  return (
-    <>
-      <AuthForm
-        endpoint="two-factor/enable"
-        submit="Set up authenticator"
-        success="Scan the QR code, save your backup codes, then verify a six-digit code below."
-      >
-        <PasswordField />
-      </AuthForm>
-      <Challenge />
-    </>
-  );
-}
-
 async function Account() {
   const actor = await principal();
   if (!actor) redirect("/admin/login");
-  if (actor.needsFactor && actor.user.twoFactorEnabled)
-    redirect("/admin/two-factor");
-  if (actor.needsFactor)
-    return (
-      <section className="auth-card">
-        <SessionRenewal />
-        <p className="admin-label">Studio security</p>
-        <h1>Set up two-factor authentication</h1>
-        <p>Verify an authenticator before opening your staff workspace.</p>
-        <Enrollment />
-        <form action={logout}>
-          <button className="preview-link">Sign out</button>
-        </form>
-      </section>
-    );
   const devices = await authDb()
     .select({
       id: session.id,
@@ -66,27 +35,6 @@ async function Account() {
       <p className="admin-label">Studio account</p>
       <h1>Account &amp; security</h1>
       <p>{actor.user.email}</p>
-      <h2>Authenticator</h2>
-      {!actor.user.twoFactorEnabled && <Enrollment />}
-      {actor.user.twoFactorEnabled && (
-        <>
-          <h2>Backup codes</h2>
-          <AuthForm
-            endpoint="two-factor/generate-backup-codes"
-            submit="Replace backup codes"
-          >
-            <PasswordField />
-          </AuthForm>
-          <h2>Disable authenticator</h2>
-          <AuthForm
-            endpoint="two-factor/disable"
-            submit="Disable two-factor authentication"
-            onSuccess="/admin/account"
-          >
-            <PasswordField />
-          </AuthForm>
-        </>
-      )}
       <h2>Profile</h2>
       <ActionForm action={saveProfile} submit="Save profile">
         <label>
@@ -133,7 +81,7 @@ async function Account() {
                 {d.created.toISOString().slice(0, 10)}
               </option>
             ))}
-            <option value="all">All sessions and trusted devices</option>
+            <option value="all">All sessions</option>
           </select>
         </label>
         <PasswordField />

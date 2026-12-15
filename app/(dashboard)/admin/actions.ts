@@ -28,7 +28,6 @@ export async function changeDraft(
   const sections = workspaceSections(user?.rights ?? []);
   if (
     !user ||
-    user.needsFactor ||
     !editable.includes(section) ||
     !sections.includes(section)
   )

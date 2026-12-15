@@ -17,6 +17,7 @@ import type { Permission } from "@/lib/auth/policy";
 export const uploadFolders = {
   "home-slides": "cms.manage",
   about: "cms.manage",
+  portfolio: "cms.manage",
 } as const satisfies Record<string, Permission>;
 export type UploadFolder = keyof typeof uploadFolders;
 

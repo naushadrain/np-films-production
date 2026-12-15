@@ -2,6 +2,7 @@
 /** Image picker that uploads to Wasabi through /api/admin/uploads and reports the public URL. */
 import Image from "next/image";
 import { useState } from "react";
+import { uploadImage } from "./upload-image";
 
 export function ImageUpload({
   folder,
@@ -27,15 +28,9 @@ export function ImageUpload({
     onBusy?.(true);
     onError("");
     try {
-      const body = new FormData();
-      body.set("folder", folder);
-      body.set("file", file);
-      const response = await fetch("/api/admin/uploads", { method: "POST", body });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.url) return onError(data.error ?? "Upload failed. Try again.");
-      onChange(data.url);
-    } catch {
-      onError("Upload failed. Check your connection and try again.");
+      onChange(await uploadImage(folder, file));
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Upload failed. Try again.");
     } finally {
       setUploading(false);
       onBusy?.(false);

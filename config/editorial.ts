@@ -152,7 +152,8 @@ export const services: Service[] = [
     cta: "Book Your Wedding Film",
   },
 ];
-export const categories = [...new Set(services.map((s) => s.category))];
+/** Portfolio categories. "other" holds work outside the bookable services. */
+export const categories = [...new Set(services.map((s) => s.category)), "other"];
 export interface Study {
   slug: string;
   title: string;

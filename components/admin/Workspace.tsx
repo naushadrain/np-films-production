@@ -17,6 +17,8 @@ import { Media } from "./Media";
 import { HomeSlides } from "./HomeSlides";
 import type { HomeSlide } from "@/db/schema";
 import { AboutEditor } from "./AboutEditor";
+import { PortfolioEditor } from "./PortfolioEditor";
+import { sampleProjects, type PortfolioProject } from "@/config/portfolio";
 import type { AboutContent } from "@/lib/about-page";
 import { examples } from "./Sample";
 import { Icon, sectionIcon } from "./Icons";
@@ -56,6 +58,8 @@ type Props = {
   slides?: HomeSlide[];
   /** Present only in the live workspace; enables the database-backed About Us editor. */
   about?: AboutContent;
+  /** Live portfolio. The sample preview leaves this out and shows bundled samples. */
+  projects?: PortfolioProject[];
 };
 type Editor = { section: string; title: string; body: string; id?: string };
 const slug = (name: string) =>
@@ -73,6 +77,7 @@ export function Workspace({
   storage = false,
   slides,
   about,
+  projects,
 }: Props) {
   const [section, setSection] = useState("Dashboard");
   const [dark, setDark] = useState(false);
@@ -195,7 +200,7 @@ export function Workspace({
     if (section === "Dashboard")
       return (
         <>
-          <Hero />
+          <Hero projects={projects ?? sampleProjects} />
           <div className="section-title">
             <h2>Studio snapshot</h2>
             <span>
@@ -203,6 +208,7 @@ export function Workspace({
             </span>
           </div>
           <Stats
+            projects={projects ?? sampleProjects}
             preview={preview}
             clientAccess={options.includes("Client Inquiries")}
             navigate={navigate}
@@ -224,7 +230,7 @@ export function Workspace({
             <Inquiries preview={preview} />
           )}
           {options.includes("Bookings") && <Bookings preview={preview} />}
-          {options.includes("Portfolio") && <Portfolio />}
+          {options.includes("Portfolio") && <Portfolio projects={projects ?? sampleProjects} />}
         </>
       );
     if (section === "Analytics") return <Analytics preview={preview} />;
@@ -232,6 +238,7 @@ export function Workspace({
     if (section === "Bookings") return <Bookings preview={preview} />;
     if (section === "Media Library") return <Media />;
     if (section === "Home Page" && slides) return <HomeSlides initial={slides} />;
+    if (section === "Portfolio" && projects) return <PortfolioEditor initial={projects} />;
     if (section === "About Us" && about) return <AboutEditor initial={about} />;
     if (section === "My Profile")
       return (
@@ -332,6 +339,7 @@ export function Workspace({
       <>
         {(section === "Portfolio" || section === "Photography Gallery") && (
           <Portfolio
+            projects={projects ?? sampleProjects}
             full
             edit={canSave ? (t, b) => openEditor(section, t, b) : undefined}
           />

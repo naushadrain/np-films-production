@@ -5,7 +5,7 @@ import type { PageInfo } from "./pages";
 export const origin = process.env.SITE_URL ? new URL(process.env.SITE_URL).origin : undefined;
 export function metadataFor(info: PageInfo): Metadata {
   const title = info.title + " | " + site.name;
-  const image = "/home/" + info.frame + ".jpg";
+  const image = info.image ?? "/home/" + info.frame + ".jpg";
   return {
     title,
     description: info.description,

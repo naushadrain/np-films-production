@@ -1,6 +1,6 @@
 /** Real Better Auth and PostgreSQL integration. Isolate each run in its own schema and capture mail in memory. */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { randomBytes, createHmac } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { eq, sql } from "drizzle-orm";
 import { loadDatabaseEnvironment } from "../../config/database";
@@ -92,21 +92,6 @@ async function account() {
       query: { token: new URL(emails.get(email + ":verify")!).hash.slice(1) },
     });
   return { email, id: user.id, verify };
-}
-function totp(uri: string) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  const bits = [...new URL(uri).searchParams.get("secret")!]
-    .map((c) => alphabet.indexOf(c).toString(2).padStart(5, "0"))
-    .join("");
-  const key = Buffer.from(
-    (bits.match(/.{8}/g) ?? []).map((s) => parseInt(s, 2)),
-  );
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
-  const mac = createHmac("sha1", key).update(counter).digest();
-  return ((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000)
-    .toString()
-    .padStart(6, "0");
 }
 describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
   beforeAll(async () => {
@@ -210,43 +195,18 @@ describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
     ).toBeGreaterThanOrEqual(400);
     expect((await call("get-session")).data).toBeNull();
   });
-  it("challenges sign-in, verifies TOTP and consumes each backup code once", async () => {
+  it("signs in with a password alone, even for a previously enrolled account", async () => {
     const a = await account(),
-      enroll = client();
+      call = client();
     await a.verify();
-    await enroll("sign-in/email", { email: a.email, password });
-    const setup = await enroll("two-factor/enable", { password });
-    expect(setup.status).toBe(200);
+    await db
+      .update(schema.user)
+      .set({ twoFactorEnabled: true })
+      .where(eq(schema.user.id, a.id));
     expect(
-      (
-        await enroll("two-factor/verify-totp", {
-          code: totp(setup.data.totpURI),
-        })
-      ).status,
+      (await call("sign-in/email", { email: a.email, password })).status,
     ).toBe(200);
-    const events = await db
-      .select({ event: schema.audit.event })
-      .from(schema.audit)
-      .where(eq(schema.audit.actorId, a.id));
-    expect(events.map((row) => row.event)).toContain("two-factor.enabled");
-    const call = client();
-    expect(
-      (await call("sign-in/email", { email: a.email, password })).data
-        .twoFactorRedirect,
-    ).toBe(true);
-    expect((await call("get-session")).data).toBeNull();
-    expect(
-      (await call("two-factor/verify-totp", { code: "invalid" })).status,
-    ).toBeGreaterThanOrEqual(400);
-    const code = setup.data.backupCodes[0];
-    expect((await call("two-factor/verify-backup-code", { code })).status).toBe(
-      200,
-    );
-    const retry = client();
-    await retry("sign-in/email", { email: a.email, password });
-    expect(
-      (await retry("two-factor/verify-backup-code", { code })).status,
-    ).toBeGreaterThanOrEqual(400);
+    expect((await call("get-session")).data).not.toBeNull();
   });
   it("reads shared grants, enforces suspension and atomically limits attempts", async () => {
     const a = await account();
@@ -296,7 +256,7 @@ describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
       response.headers.getSetCookie().some((c) => c.includes("HttpOnly")),
     ).toBe(true);
   });
-  it("requires live second-factor proof for grants, blocks self-escalation and revokes selected devices", async () => {
+  it("applies live grants after sign-in, blocks self-escalation and revokes selected devices", async () => {
     vi.spyOn(authModule, "getAuth").mockReturnValue(auth);
     vi.spyOn(dbModule, "authDb").mockReturnValue(db);
     vi.spyOn(envModule, "readAuthEnvironment").mockReturnValue(settings);
@@ -306,12 +266,6 @@ describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
     await assignInitialRole(db, a.id, "SUPER_ADMIN");
     requestScope.cookie = (
       await call("sign-in/email", { email: a.email, password })
-    ).cookie;
-    expect((await principal())?.needsFactor).toBe(true);
-    await expect(requirePermission("roles.manage")).rejects.toThrow();
-    const setup = await call("two-factor/enable", { password });
-    requestScope.cookie = (
-      await call("two-factor/verify-totp", { code: totp(setup.data.totpURI) })
     ).cookie;
     const actor = await requirePermission("roles.manage");
     expect(actor.user.id).toBe(a.id);

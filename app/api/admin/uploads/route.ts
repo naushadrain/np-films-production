@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     if (Number(request.headers.get("content-length")) > MAX_UPLOAD_BYTES + 64 * 1024)
       return reply({ error: "Choose an image up to 10 MB." }, 413);
     const actor = await principal();
-    if (!actor || actor.needsFactor) return reply({ error: "Sign in again to upload." }, 401);
+    if (!actor) return reply({ error: "Sign in again to upload." }, 401);
     const form = await request.formData().catch(() => null);
     const folder = form?.get("folder");
     const file = form?.get("file");

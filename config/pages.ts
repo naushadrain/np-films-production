@@ -1,5 +1,5 @@
 import type { Frame } from "@/components/home/Photo";
-import { articles, categories, films, services, studies } from "./editorial";
+import { articles, categories, films, services } from "./editorial";
 
 export type PageInfo = {
   path: string;
@@ -7,6 +7,8 @@ export type PageInfo = {
   label: string;
   description: string;
   frame: Frame;
+  /** Public path of an uploaded cover. Takes the place of `frame`. */
+  image?: string;
   noindex?: boolean;
 };
 function page(
@@ -115,22 +117,16 @@ export const pages = [
     true,
   ),
   ...services.map((s) => page("/services/" + s.slug, s.heading, s.name, s.intro, s.frame)),
+  // Individual projects live in the database; see lib/portfolio.ts.
   ...categories.map((c) =>
     page(
       "/portfolio/" + c,
       c[0].toUpperCase() + c.slice(1),
       "Selected work",
-      "Explore the " + c + " collection of editorial photography studies.",
-      studies.find((s) => s.category === c)!.frames[0],
-    ),
-  ),
-  ...studies.map((s) =>
-    page(
-      "/portfolio/" + s.slug,
-      s.title,
-      "Photography study · " + s.category,
-      s.story,
-      s.frames[0],
+      c === "other"
+        ? "Explore more photography from the studio, beyond weddings, portraits and events."
+        : "Explore the studio’s " + c + " photography.",
+      services.find((s) => s.category === c)?.frame ?? "camera",
     ),
   ),
   page(
