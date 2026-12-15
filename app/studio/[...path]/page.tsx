@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { pages, type PageInfo } from "@/config/pages";
-import { site } from "@/config/site";
+import type { WebsiteSettings } from "@/config/website-settings";
+import { publicSettings } from "@/lib/website-settings";
 import { metadataFor, origin } from "@/config/seo";
 import type { Story } from "@/db/schema";
 import { publishedStories } from "@/lib/journal";
-import { categories, films, services } from "@/config/editorial";
+import { categories, films, services, studioFaqs } from "@/config/editorial";
 import type { PortfolioProject } from "@/config/portfolio";
 import { publishedProjects } from "@/lib/portfolio";
 import { Photo } from "@/components/home/Photo";
@@ -59,18 +60,20 @@ async function lookup(params: Props["params"]): Promise<PageInfo> {
   return info ?? notFound();
 }
 export async function generateMetadata({ params }: Props) {
-  const info = await lookup(params);
-  if (info.path !== "/about") return metadataFor(info);
+  const [info, settings] = await Promise.all([lookup(params), publicSettings()]);
+  if (info.path !== "/about") return metadataFor(info, settings.name);
   const about = await aboutContent();
-  return metadataFor({ ...info, title: about.heroTitle, description: about.heroDescription });
+  return metadataFor({ ...info, title: about.heroTitle, description: about.heroDescription }, settings.name);
 }
 function Content({
   parts,
+  settings,
   articles,
   about,
   projects,
 }: {
   parts: string[];
+  settings: WebsiteSettings;
   articles: Story[];
   about?: AboutContent;
   projects: PortfolioProject[];
@@ -102,23 +105,23 @@ function Content({
     case "packages":
       return <Packages />;
     case "faq":
-      return <Questions />;
+      return <Questions faqs={studioFaqs(settings.name, settings.location)} />;
     case "journal":
-      return slug ? <Article article={articles.find((a) => a.slug === slug)!} articles={articles} /> : <JournalList articles={articles} />;
+      return slug ? <Article studioName={settings.name} article={articles.find((a) => a.slug === slug)!} articles={articles} /> : <JournalList articles={articles} />;
     case "contact":
     case "booking":
       return (
         <>
           {area === "contact" && (
             <aside className="ed-copy">
-              <h2>Dallas, Texas, USA</h2>
+              <h2>{settings.location}</h2>
               <p>
                 Share a date, a place, or an idea. For a service consultation, you can also{" "}
                 <Link href="/booking">plan your booking request</Link>.
               </p>
-              <Contacts />
+              <Contacts settings={settings} />
               <SocialLinks />
-              {site.businessHours && <p>{site.businessHours}</p>}
+              {settings.businessHours && <p>{settings.businessHours}</p>}
             </aside>
           )}
           <Suspense fallback={<p>Loading request form…</p>}>
@@ -145,7 +148,7 @@ async function StudioPage({ params }: Props) {
   const motionHero = info.path === "/films" || info.path === "/services/wedding-cinematography";
   const about = info.path === "/about" ? await aboutContent() : undefined;
   const articles = parts[0] === "journal" ? await publishedStories() : [];
-  const projects = await publishedProjects();
+  const [projects, settings] = await Promise.all([publishedProjects(), publicSettings()]);
   const cover = about
     ? { src: about.heroImageUrl, alt: about.heroImageAlt }
     : info.image && { src: info.image, alt: "" };
@@ -163,9 +166,9 @@ async function StudioPage({ params }: Props) {
               "@type": "Service",
               name: info.label,
               description: info.description,
-              areaServed: "Dallas, Texas",
-              provider: { "@type": "LocalBusiness", name: site.name, url: origin },
-            }),
+              areaServed: settings.location,
+              provider: { "@type": "LocalBusiness", name: settings.name, url: origin },
+            }).replace(/</g, "\\u003c"),
           }}
         />
       )}
@@ -183,7 +186,7 @@ async function StudioPage({ params }: Props) {
         </div>
       </header>
       <div className="shell ed-body">
-        <Content articles={articles} parts={parts} about={about} projects={projects} />
+        <Content settings={settings} articles={articles} parts={parts} about={about} projects={projects} />
       </div>
     </article>
   );

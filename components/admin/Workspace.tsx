@@ -1,7 +1,8 @@
 "use client";
 import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { homeInfo, pages } from "@/config/pages";
 import {
   allowed,
@@ -18,7 +19,12 @@ import type { RequestSummary } from "@/lib/client-requests";
 import { Hero, Portfolio, Stats } from "./Overview";
 import { Media } from "./Media";
 import { JournalEditor } from "./JournalEditor";
-import type { Story } from "@/db/schema";
+import { TestimonialsEditor } from "./TestimonialsEditor";
+import { defaultSettings, type SettingsSnapshot } from "@/config/website-settings";
+import { WebsiteSettingsEditor } from "./WebsiteSettingsEditor";
+import { SocialLinksEditor } from "./SocialLinksEditor";
+import type { SocialProfiles } from "@/config/site";
+import type { Story, Testimonial } from "@/db/schema";
 import { HomeSlides } from "./HomeSlides";
 import type { HomeSlide } from "@/db/schema";
 import { AboutEditor } from "./AboutEditor";
@@ -62,6 +68,9 @@ type Props = {
   /** Present only in the live workspace; enables the database-backed hero slider editor. */
   slides?: HomeSlide[];
   stories?: Story[];
+  testimonials?: Testimonial[] | null;
+  socials?: SocialProfiles;
+  settings?: SettingsSnapshot | null;
   requests?: RequestSummary[];
   /** Present only in the live workspace; enables the database-backed About Us editor. */
   about?: AboutContent;
@@ -84,12 +93,18 @@ export function Workspace({
   storage = false,
   slides,
   stories,
+  testimonials,
+  socials,
+  settings,
   requests = [],
   about,
   projects,
 }: Props) {
   const [journalCreate, setJournalCreate] = useState(0);
+  const [testimonialCreate, setTestimonialCreate] = useState(0);
   const [section, setSection] = useState("Dashboard");
+  const router = useRouter();
+  const [retryingSettings, retrySettings] = useTransition();
   const [dark, setDark] = useState(false);
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -113,7 +128,7 @@ export function Workspace({
   }, [sections, preview, role]);
   const canSave = preview || storage;
   const quick = actions.filter(
-    ([, s]) => options.includes(s) && (canSave || !editable.includes(s) || (s === "Blog & Stories" && stories)),
+    ([, s]) => options.includes(s) && (canSave || !editable.includes(s) || (s === "Blog & Stories" && stories) || (s === "Testimonials" && testimonials)),
   );
   useEffect(() => {
     const sync = () => {
@@ -142,6 +157,7 @@ export function Workspace({
     const hash = "#" + slug(s);
     if (location.hash !== hash) window.history.pushState(null, "", hash);
     setJournalCreate(0);
+    setTestimonialCreate(0);
     setSection(s);
     setPopup("");
     setMobile(false);
@@ -155,6 +171,8 @@ export function Workspace({
     navigate(s);
     if (s === "Blog & Stories" && stories) {
       setJournalCreate(n => n + 1);
+    } else if (s === "Testimonials" && !preview) {
+      setTestimonialCreate(n => n + 1);
     } else if (editable.includes(s)) openEditor(s);
   }
   async function save(value: Editor, remove = false, archived = false) {
@@ -255,6 +273,27 @@ export function Workspace({
     if (section === "Portfolio" && projects) return <PortfolioEditor initial={projects} />;
     if (section === "Blog & Stories" && stories) return <JournalEditor key={journalCreate} stories={stories} create={journalCreate > 0} legacy={drafts.filter(d => d.section === section)} />;
     if (section === "About Us" && about) return <AboutEditor initial={about} />;
+    if (section === "Testimonials" && !preview) {
+      if (testimonials) return <TestimonialsEditor key={testimonialCreate} items={testimonials} create={testimonialCreate > 0}
+        legacy={drafts.filter(d => d.section === section)} />;
+      return <section className="cms-panel"><h2>Testimonials could not load</h2>
+        <button className="outline-btn" onClick={() => router.refresh()}>Retry</button>
+      </section>;
+    }
+    if (section === "Website Settings") {
+      if (preview || settings)
+        return <WebsiteSettingsEditor initial={settings ?? { values: defaultSettings, revision: 0 }} preview={preview} />;
+      return (
+        <section className="cms-panel">
+          <h2>Website settings could not load</h2>
+          <p className="cms-note">Reload the saved settings to continue editing.</p>
+          <button className="outline-btn" disabled={retryingSettings} onClick={() => retrySettings(() => router.refresh())}>
+            {retryingSettings ? "Loading settings…" : "Retry"}
+          </button>
+        </section>
+      );
+    }
+    if (section === "Social Media Links" && socials) return <SocialLinksEditor profiles={socials} />;
     if (section === "My Profile")
       return (
         <section className="cms-panel">

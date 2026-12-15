@@ -1,4 +1,6 @@
-export type SocialPlatform = "instagramUSA" | "instagramNepal" | "facebook" | "tiktok" | "youtube";
+export const socialPlatforms = ["instagramUSA", "instagramNepal", "facebook", "twitter", "tiktok", "youtube"] as const;
+export type SocialPlatform = typeof socialPlatforms[number];
+export type SocialProfiles = Partial<Record<SocialPlatform, string>>;
 
 interface SiteConfig {
   name: string;
@@ -6,7 +8,6 @@ interface SiteConfig {
   founder: string;
   websiteUrl?: string;
   logo: { src: string; reverseSrc: string; width: number; height: number };
-  socials: Partial<Record<SocialPlatform, string>>;
   phones: Partial<Record<"USA" | "Nepal", string>>;
   email?: string;
   locations: string[];
@@ -25,11 +26,10 @@ export const site: SiteConfig = {
   tagline: "Stories that live forever.",
   founder: "Nikesh Shrestha",
   locations: ["Dallas, Texas, USA"],
-  socials: {},
   phones: {},
 };
 
 export const socialLabels: Record<SocialPlatform, string> = {
   instagramUSA: "Instagram USA", instagramNepal: "Instagram Nepal",
-  facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube",
+  facebook: "Facebook", twitter: "X (Twitter)", tiktok: "TikTok", youtube: "YouTube",
 };

@@ -249,11 +249,11 @@ export const processSteps = [
     "Review the delivery format, usage permissions, timing, and any revisions in your agreed package. Use the contact page for questions about your collection.",
   ],
 ];
-export const faqs = [
+export const studioFaqs = (name: string, location: string) => [
   [
     "General photography",
     "Where is the studio based?",
-    "NP Films Production is based in Dallas, Texas, USA.",
+    `${name} is based in ${location}.`,
   ],
   ...services.map((s) => [s.name, s.question, s.answer]),
   [

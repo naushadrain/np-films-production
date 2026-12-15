@@ -11,3 +11,6 @@ export * from "./about-page";
 export * from "./portfolio";
 export * from "./journal";
 export * from "./client-requests";
+export * from "./social-links";
+export * from "./website-settings";
+export * from "./testimonials";

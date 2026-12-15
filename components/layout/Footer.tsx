@@ -1,7 +1,7 @@
 import { DestinationLink } from "./DestinationLink";
 import { cacheLife } from "next/cache";
 import { bookingUrl, legalLinks, published, quickLinks, serviceLinks, type Destination } from "@/config/navigation";
-import { site } from "@/config/site";
+import { publicSettings } from "@/lib/website-settings";
 import { BrandLogo, BookingButton, ContactIcon, Contacts, SocialLinks } from "./Brand";
 import { BackToTop } from "./BackToTop";
 
@@ -31,13 +31,13 @@ async function copyrightYear() {
 }
 
 export async function Footer() {
-  const year = await copyrightYear();
+  const [year, site] = await Promise.all([copyrightYear(), publicSettings()]);
   return <footer className="site-footer">
     <FooterCTA/>
     <div className="shell footer-grid">
-      <div className="footer-brand"><BrandLogo/><p className="tagline">{site.tagline}</p>
+      <div className="footer-brand"><BrandLogo name={site.name}/><p className="tagline">{site.tagline}</p>
         <p className="intro">{site.name} captures authentic emotions and unforgettable moments through photography and cinematic filmmaking. Every frame is crafted to tell a story that lasts a lifetime.</p>
-        <SocialLinks includeEmail/>
+        <SocialLinks email={site.email} name={site.name} showUnconfigured/>
       </div>
       <FooterLinks title="Explore" links={quickLinks}/>
       <section><h2>Our Services</h2><ul>
@@ -46,8 +46,8 @@ export async function Footer() {
           : <span className="service-name">{item.label}</span>}</li>)}
       </ul></section>
       <div><h2>Get In Touch</h2><address>
-        {site.locations.map(location => <p key={location}><ContactIcon type="location"/>{location}</p>)}
-        <Contacts footer/>{site.businessHours && <p>{site.businessHours}</p>}
+        <p><ContactIcon type="location"/>{site.location}</p>
+        <Contacts settings={site} footer/>{site.businessHours && <p>{site.businessHours}</p>}
         <DestinationLink className="consultation" href={bookingUrl}>Book a Consultation <span aria-hidden="true">→</span></DestinationLink>
       </address></div>
     </div>

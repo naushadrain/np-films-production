@@ -141,13 +141,13 @@ export function Packages() {
     </>
   );
 }
-export function Article({ article: a, articles }: { article: Story; articles: Story[] }) {
+export function Article({ article: a, articles, studioName }: { article: Story; articles: Story[]; studioName: string }) {
   const other = articles.find((item) => a.slug !== item.slug);
   const words = a.sections.flat().join(" ").split(/\s+/).length;
   return (
     <>
       <p className="ed-note">
-        NP Films Production · <time dateTime={a.date}>{a.date}</time> ·{" "}
+        {studioName} · <time dateTime={a.date}>{a.date}</time> ·{" "}
         {Math.max(1, Math.ceil(words / 200))} min read
       </p>
       {a.sections.map(([title, copy], index) => (

@@ -7,10 +7,11 @@ import { openReceipt } from "@/lib/inquiries";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { clientRequest } from "@/db/schema";
-export const metadata = {
-  title: "Consultation request | NP Films Production",
-  robots: { index: false, follow: false },
-};
+import { publicSettings } from "@/lib/website-settings";
+export async function generateMetadata() {
+  const settings = await publicSettings();
+  return { title: "Consultation request | " + settings.name, robots: { index: false, follow: false } };
+}
 async function Confirmation() {
   const token = (await cookies()).get("np_receipt")?.value;
   // A prefetch can read cookies, but receipt expiry must use the request-time clock.

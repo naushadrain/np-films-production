@@ -1,16 +1,17 @@
-import { site } from "@/config/site";
+import { publicSettings } from "@/lib/website-settings";
 import { BrandLogo, BookingButton, Contacts, SocialLinks } from "./Brand";
 import { Navigation } from "./Navigation";
 
-export function Header() {
+export async function Header() {
+  const site = await publicSettings();
   return <header className="site-header" id="site-top" tabIndex={-1}>
     <div className="top-bar"><div className="shell">
       <span>For the moments that matter.</span>
-      <div className="top-details">{site.locations.join(" · ")}<Contacts/><SocialLinks/></div>
+      <div className="top-details">{site.location}<Contacts settings={site}/><SocialLinks/></div>
     </div></div>
     <div className="shell masthead">
-      <BrandLogo/>
-      <Navigation drawerBrand={<BrandLogo/>} drawerExtras={<><BookingButton/><SocialLinks/></>}/>
+      <BrandLogo name={site.name}/>
+      <Navigation drawerBrand={<BrandLogo name={site.name}/>} drawerExtras={<><BookingButton/><SocialLinks/></>}/>
       <div className="header-cta"><BookingButton/></div>
     </div>
   </header>;

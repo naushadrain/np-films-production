@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { services, faqs } from "@/config/editorial";
+import { services, studioFaqs } from "@/config/editorial";
 import { usesStockPhotos } from "@/config/portfolio";
 import { publishedProjects } from "@/lib/portfolio";
 import { homeInfo } from "@/config/pages";
@@ -9,9 +9,15 @@ import { Film, Hero } from "@/components/home/Showcase";
 import { Photo } from "@/components/home/Photo";
 import { site } from "@/config/site";
 import { publishedSlides } from "@/lib/home-slides";
+import { publicSettings } from "@/lib/website-settings";
+import { publicSocialLinks } from "@/lib/social-links";
+import { publishedTestimonials } from "@/lib/testimonials";
 import "./homepage.css";
 
-export const metadata = metadataFor(homeInfo);
+export async function generateMetadata() {
+  const settings = await publicSettings();
+  return metadataFor({ ...homeInfo, title: settings.homeTitle, description: settings.homeDescription }, settings.name);
+}
 
 const journey = [
   ["Connect", "Start with a conversation about your people, your plans, and what matters most."],
@@ -26,9 +32,6 @@ const journey = [
   ],
 ];
 
-// Add only client-approved quotations with verified attribution.
-const testimonials: { quote: string; attribution: string }[] = [];
-
 function Heading({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <>
@@ -39,9 +42,12 @@ function Heading({ label, children }: { label: string; children: React.ReactNode
 }
 
 export default async function Home() {
-  const [slides, projects] = await Promise.all([publishedSlides(), publishedProjects()]);
+  const [slides, projects, socials, settings, testimonials] = await Promise.all([
+    publishedSlides(), publishedProjects(), publicSocialLinks(), publicSettings(), publishedTestimonials(),
+  ]);
   const featured = projects.slice(0, 4);
-  const instagram = site.socials.instagramUSA ?? site.socials.instagramNepal;
+  const faqs = studioFaqs(settings.name, settings.location);
+  const instagram = socials.instagramUSA ?? socials.instagramNepal;
   return (
     <div className="hp" data-home-hero>
       <script
@@ -50,18 +56,13 @@ export default async function Home() {
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "LocalBusiness",
-            name: site.name,
+            name: settings.name,
             url: origin,
-            description: homeInfo.description,
-            areaServed: "Dallas, Texas",
+            description: settings.homeDescription,
+            areaServed: settings.location,
             founder: { "@type": "Person", name: site.founder },
-            address: {
-              "@type": "PostalAddress",
-              addressLocality: "Dallas",
-              addressRegion: "TX",
-              addressCountry: "US",
-            },
-          }),
+            address: settings.location,
+          }).replace(/</g, "\\u003c"),
         }}
       />
       <Hero slides={slides} />
@@ -77,7 +78,7 @@ export default async function Home() {
               More than photographs. <em>Memories you can feel.</em>
             </Heading>
             <p>
-              {site.name} is a Dallas photography and cinematography studio. We look for the
+              {settings.name} is a photography and cinematography studio based in {settings.location}. We look for the
               familiar gesture in a crowded room, the hand reaching for yours, and the way a place
               feels when your favorite people are in it.
             </p>
@@ -222,8 +223,8 @@ export default async function Home() {
           <Heading label="Kind words">
             Beautiful stories. <em>Beautiful people.</em>
           </Heading>
-          {testimonials.map(({ quote, attribution }) => (
-            <figure className="hp-quote" key={quote}>
+          {testimonials.map(({ id, quote, attribution }) => (
+            <figure className="hp-quote" key={id}>
               <blockquote>{quote}</blockquote>
               <figcaption>{attribution}</figcaption>
             </figure>
@@ -243,7 +244,7 @@ export default async function Home() {
         </div>
         {instagram && (
           <a className="hp-link" href={instagram}>
-            Follow {site.name} on Instagram ↗
+            Follow {settings.name} on Instagram ↗
           </a>
         )}
       </section>
@@ -264,7 +265,7 @@ export default async function Home() {
       <section id="consultation" className="hp-final">
         <Photo frame="ceremony" sizes="100vw" />
         <div className="shell hp-pad">
-          <Heading label={site.locations.join(" · ")}>
+          <Heading label={settings.location}>
             Let’s create something <em>timeless.</em>
           </Heading>
           <p>Every beautiful story begins with a conversation. We would love to hear yours.</p>

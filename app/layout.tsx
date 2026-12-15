@@ -3,7 +3,7 @@ import { Geist, Geist_Mono, Manrope, Playfair_Display, Space_Grotesk } from "nex
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { SiteChrome } from "@/components/layout/SiteChrome";
-import { site } from "@/config/site";
+import { publicSettings } from "@/lib/website-settings";
 import "./globals.css";
 import "./editorial.css";
 
@@ -21,10 +21,10 @@ const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], style: ["normal", "italic"] });
 const space = Space_Grotesk({ variable: "--font-space", subsets: ["latin"] });
 
-export const metadata: Metadata = {
-  title: site.name,
-  description: `${site.name} — Photography and cinematography in Dallas, Texas, USA. ${site.tagline}`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await publicSettings();
+  return { title: settings.name, description: settings.homeDescription };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

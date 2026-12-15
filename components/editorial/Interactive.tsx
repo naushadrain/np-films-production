@@ -3,7 +3,6 @@ import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import type { Story } from "@/db/schema";
-import { faqs } from "@/config/editorial";
 import { Photo } from "@/components/home/Photo";
 import Image from "next/image";
 import type { PortfolioImage } from "@/config/portfolio";
@@ -59,7 +58,7 @@ export function Gallery({ images }: { images: PortfolioImage[] }) {
   );
 }
 
-export function Questions() {
+export function Questions({ faqs }: { faqs: string[][] }) {
   const [query, setQuery] = useState("");
   const results = faqs.filter((row) =>
     row.join(" ").toLowerCase().includes(query.trim().toLowerCase()),
