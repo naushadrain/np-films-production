@@ -1,5 +1,5 @@
 import type { Frame } from "@/components/home/Photo";
-import { articles, categories, films, services } from "./editorial";
+import { categories, films, services } from "./editorial";
 
 export type PageInfo = {
   path: string;
@@ -137,7 +137,6 @@ export const pages = [
     "ceremony",
   ),
   ...films.map((f) => page("/films/" + f.slug, f.title, "Wedding film study", f.story, f.frame)),
-  ...articles.map((a) => page("/journal/" + a.slug, a.title, a.category, a.intro, a.frame)),
 ];
 export const homeInfo = page(
   "/",

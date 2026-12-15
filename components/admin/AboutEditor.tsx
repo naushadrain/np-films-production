@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 /** Studio editor for the About Us page. Text, links and images (uploaded to Wasabi). */
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -57,7 +58,7 @@ const sections: { legend: string; image?: { key: Key; label: string }; fields: F
 export function AboutEditor({ initial }: { initial: AboutContent }) {
   const [draft, setDraft] = useState<AboutInput>(initial);
   const [saved, setSaved] = useState(initial);
-  const [message, setMessage] = useState("");
+  const { feedback, setMessage, setSuccess } = useFeedback();
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   const busy = pending || uploading;
@@ -86,7 +87,7 @@ export function AboutEditor({ initial }: { initial: AboutContent }) {
               if (!result.ok) return setMessage(result.error);
               setSaved(result.about);
               setDraft(result.about);
-              setMessage("About page saved.");
+              setSuccess("About page saved.");
             } catch {
               setMessage("The page could not be saved. Sign in again and retry.");
             }
@@ -131,7 +132,7 @@ export function AboutEditor({ initial }: { initial: AboutContent }) {
               Discard changes
             </button>
           )}
-          <span className="slide-status" role="status">{message}</span>
+          <FeedbackMessage feedback={feedback} className="slide-status" />
         </div>
       </form>
     </section>

@@ -1,7 +1,9 @@
 "use client";
+import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { articles, faqs } from "@/config/editorial";
+import type { Story } from "@/db/schema";
+import { faqs } from "@/config/editorial";
 import { Photo } from "@/components/home/Photo";
 import Image from "next/image";
 import type { PortfolioImage } from "@/config/portfolio";
@@ -85,7 +87,7 @@ export function Questions() {
   );
 }
 
-export function JournalList() {
+export function JournalList({ articles }: { articles: Story[] }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const results = articles.filter(
@@ -104,8 +106,8 @@ export function JournalList() {
           Category
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
-            {articles.map((a) => (
-              <option key={a.category}>{a.category}</option>
+            {[...new Set(articles.map((a) => a.category))].map((name) => (
+              <option key={name}>{name}</option>
             ))}
           </select>
         </label>
@@ -129,29 +131,33 @@ export function JournalList() {
     </>
   );
 }
-export function Share() {
-  const [message, setMessage] = useState("");
+export function ArticleActions({ children }: { children: React.ReactNode }) {
+  const { feedback, setMessage, setSuccess } = useFeedback();
   return (
     <>
-      <button
-        className="ed-link"
-        onClick={async () => {
-          try {
-            if (navigator.share)
-              await navigator.share({ title: document.title, url: location.href });
-            else {
-              await navigator.clipboard.writeText(location.href);
-              setMessage("Article link copied.");
+      <div className="ed-links ed-article-actions">
+        <button
+          type="button"
+          className="ed-button"
+          onClick={async () => {
+            try {
+              if (navigator.share)
+                await navigator.share({ title: document.title, url: location.href });
+              else {
+                await navigator.clipboard.writeText(location.href);
+                setSuccess("Article link copied.");
+              }
+            } catch (error) {
+              if (!(error instanceof DOMException && error.name === "AbortError"))
+                setMessage("Copy the address from your browser to share this article.");
             }
-          } catch (error) {
-            if (!(error instanceof DOMException && error.name === "AbortError"))
-              setMessage("Copy the address from your browser to share this article.");
-          }
-        }}
-      >
-        Share article ↗
-      </button>
-      <p role="status">{message}</p>
+          }}
+        >
+          Share article ↗
+        </button>
+        {children}
+      </div>
+      <FeedbackMessage feedback={feedback} />
     </>
   );
 }

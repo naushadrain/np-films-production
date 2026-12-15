@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { principal } from "@/lib/auth/access";
 import { workspaceSections } from "@/lib/auth/policy";
 import { records } from "@/lib/admin-records";
+import { allStories } from "@/lib/journal";
+import { requestSummaries } from "@/lib/client-requests";
 import { allSlides } from "@/lib/home-slides";
 import { allProjects, publishedProjects } from "@/lib/portfolio";
 import { aboutFallback, studioAbout } from "@/lib/about-page";
@@ -16,12 +18,14 @@ async function ProtectedWorkspace() {
   if (!user) redirect("/admin/login");
   if (!user.rights.length) redirect("/admin/account");
   const sections = workspaceSections(user.rights);
-  const [{ drafts, logs, storage }, slides, about, projects] = await Promise.all([
+  const [{ drafts, logs, storage }, slides, about, projects, stories, requests] = await Promise.all([
     records(sections),
     sections.includes("Home Page") ? allSlides() : undefined,
     sections.includes("About Us") ? studioAbout().then((row) => row ?? aboutFallback) : undefined,
     // Hidden projects are visible only to people who can edit them.
     sections.includes("Portfolio") ? allProjects() : publishedProjects(),
+    sections.includes("Blog & Stories") ? allStories() : undefined,
+    requestSummaries(user.rights),
   ]);
   return (
     <>
@@ -36,6 +40,8 @@ async function ProtectedWorkspace() {
         slides={slides}
         about={about}
         projects={projects}
+        stories={stories}
+        requests={requests}
       />
     </>
   );

@@ -9,3 +9,5 @@ export * from "./access";
 export * from "./home-slides";
 export * from "./about-page";
 export * from "./portfolio";
+export * from "./journal";
+export * from "./client-requests";

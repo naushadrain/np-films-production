@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { SuccessAlert } from "@/components/feedback/SuccessAlert";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -56,7 +57,7 @@ function Verification({ kind, onToken }: { kind: Kind; onToken: (s: string) => v
     </>
   );
 }
-export function InquiryForm({ kind, enabled }: { kind: Kind; enabled: boolean }) {
+export function InquiryForm({ kind, enabled, verify }: { kind: Kind; enabled: boolean; verify: boolean }) {
   const search = useSearchParams();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -97,8 +98,8 @@ export function InquiryForm({ kind, enabled }: { kind: Kind; enabled: boolean })
       changeStep(step + 1);
       return;
     }
-    if (!enabled || !consent || !token) {
-      setStatus("Privacy consent and verification are required to submit.");
+    if (!enabled || !consent || (verify && !token)) {
+      setStatus("Complete the required submission checks.");
       return;
     }
     setBusy(true);
@@ -111,7 +112,15 @@ export function InquiryForm({ kind, enabled }: { kind: Kind; enabled: boolean })
         body: JSON.stringify({ kind, answers, consent, token, id: id.current }),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.error);
+      if (!response.ok) {
+        if (response.status === 422 && data.errors) {
+          setErrors(data.errors);
+          const key = Object.keys(data.errors)[0];
+          if (booking) setStep(steps.findIndex(s => s.fields.some(f => f.key === key)));
+          requestAnimationFrame(() => document.getElementById("field-" + key)?.focus());
+        }
+        throw Error(data.error);
+      }
       if (booking) {
         router.push("/booking/confirmation");
         router.refresh();
@@ -128,13 +137,13 @@ export function InquiryForm({ kind, enabled }: { kind: Kind; enabled: boolean })
   }
   if (reference)
     return (
-      <section role="status">
+      <SuccessAlert>
         <h2>Thank you for getting in touch.</h2>
         <p>
           Your inquiry reference is <strong>{reference}</strong>. The studio will review your
           message.
         </p>
-      </section>
+      </SuccessAlert>
     );
   return (
     <form className="ed-form" noValidate onSubmit={submit}>
@@ -228,7 +237,7 @@ export function InquiryForm({ kind, enabled }: { kind: Kind; enabled: boolean })
           <Link href="/privacy-policy" target="_blank">
             Read privacy information ↗
           </Link>
-          {enabled && <Verification key={attempt} kind={kind} onToken={setToken} />}
+          {enabled && verify && <Verification key={attempt} kind={kind} onToken={setToken} />}
         </>
       )}
       <div className="ed-links">
@@ -237,7 +246,7 @@ export function InquiryForm({ kind, enabled }: { kind: Kind; enabled: boolean })
             ← Back
           </button>
         )}
-        <button className="ed-button" disabled={busy || (last && (!enabled || !consent || !token))}>
+        <button className="ed-button" disabled={busy || (last && (!enabled || !consent || (verify && !token)))}>
           {busy ? "Submitting…" : last ? "Submit request" : "Continue →"}
         </button>
       </div>

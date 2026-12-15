@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { SuccessAlert } from "@/components/feedback/SuccessAlert";
 import type { Result } from "@/app/(dashboard)/admin/account-actions";
 
 export function PasswordField({
@@ -73,9 +74,9 @@ export function ActionForm({
       <button className="admin-submit" disabled={busy}>
         {busy ? "Please wait…" : submit}
       </button>
-      {state.message && (
-        <p role={state.ok ? "status" : "alert"}>{state.message}</p>
-      )}
+      {state.message && (state.ok
+        ? <SuccessAlert>{state.message}</SuccessAlert>
+        : <p role="alert">{state.message}</p>)}
     </form>
   );
 }
@@ -144,7 +145,7 @@ export function AuthForm({
         {busy ? "Please wait…" : submit}
       </button>
       {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <SuccessAlert>{notice}</SuccessAlert>}
     </form>
   );
 }

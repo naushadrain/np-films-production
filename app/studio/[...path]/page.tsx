@@ -4,7 +4,9 @@ import Link from "next/link";
 import { pages, type PageInfo } from "@/config/pages";
 import { site } from "@/config/site";
 import { metadataFor, origin } from "@/config/seo";
-import { articles, categories, films, services } from "@/config/editorial";
+import type { Story } from "@/db/schema";
+import { publishedStories } from "@/lib/journal";
+import { categories, films, services } from "@/config/editorial";
 import type { PortfolioProject } from "@/config/portfolio";
 import { publishedProjects } from "@/lib/portfolio";
 import { Photo } from "@/components/home/Photo";
@@ -21,7 +23,7 @@ import { Film } from "@/components/home/Showcase";
 import { About, Experience, Packages, Article, Policy } from "@/components/editorial/StudioPages";
 import { Questions, JournalList } from "@/components/editorial/Interactive";
 import { InquiryForm } from "@/components/editorial/InquiryForm";
-import { formsEnabled } from "@/lib/inquiries";
+import { inquirySettings } from "@/lib/inquiries";
 import Image from "next/image";
 import { aboutContent, type AboutContent } from "@/lib/about-page";
 
@@ -34,6 +36,11 @@ async function lookup(params: Props["params"]): Promise<PageInfo> {
   const path = "/" + segments.join("/");
   const info = pages.find((p) => p.path === path);
   const [area, slug] = segments;
+  if (area === "journal" && slug && segments.length === 2) {
+    const story = (await publishedStories()).find((item) => item.slug === slug);
+    if (!story) notFound();
+    return { path, title: story.title, label: story.category, description: story.intro, frame: story.frame };
+  }
   if (area === "portfolio" && slug && segments.length === 2) {
     const projects = await publishedProjects();
     // A category page borrows the cover of its first project.
@@ -59,10 +66,12 @@ export async function generateMetadata({ params }: Props) {
 }
 function Content({
   parts,
+  articles,
   about,
   projects,
 }: {
   parts: string[];
+  articles: Story[];
   about?: AboutContent;
   projects: PortfolioProject[];
 }) {
@@ -95,7 +104,7 @@ function Content({
     case "faq":
       return <Questions />;
     case "journal":
-      return slug ? <Article article={articles.find((a) => a.slug === slug)!} /> : <JournalList />;
+      return slug ? <Article article={articles.find((a) => a.slug === slug)!} articles={articles} /> : <JournalList articles={articles} />;
     case "contact":
     case "booking":
       return (
@@ -113,7 +122,7 @@ function Content({
             </aside>
           )}
           <Suspense fallback={<p>Loading request form…</p>}>
-            <InquiryForm kind={area} enabled={formsEnabled()} />
+            <InquiryForm key={area} kind={area} {...inquirySettings()} />
           </Suspense>
         </>
       );
@@ -135,6 +144,7 @@ async function StudioPage({ params }: Props) {
   const isService = parts[0] === "services" && !!parts[1];
   const motionHero = info.path === "/films" || info.path === "/services/wedding-cinematography";
   const about = info.path === "/about" ? await aboutContent() : undefined;
+  const articles = parts[0] === "journal" ? await publishedStories() : [];
   const projects = await publishedProjects();
   const cover = about
     ? { src: about.heroImageUrl, alt: about.heroImageAlt }
@@ -173,7 +183,7 @@ async function StudioPage({ params }: Props) {
         </div>
       </header>
       <div className="shell ed-body">
-        <Content parts={parts} about={about} projects={projects} />
+        <Content articles={articles} parts={parts} about={about} projects={projects} />
       </div>
     </article>
   );

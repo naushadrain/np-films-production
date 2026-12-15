@@ -1,6 +1,11 @@
 import { packages, services } from "./editorial";
 
 export type Kind = "contact" | "booking";
+export const requestStatuses = {
+  booking: ["Pending", "Confirmed", "Completed", "Cancelled"],
+  contact: ["New", "Read", "Replied", "Closed"],
+} as const;
+export type RequestStatus = typeof requestStatuses[Kind][number];
 export type Answers = Record<string, string>;
 export type Field = {
   key: string;
@@ -129,5 +134,7 @@ export function validate(fields: Field[], answers: Answers) {
       }).format(now)
   )
     errors.consultTime = "Choose a future consultation time.";
+  if (fields.some(f => f.key === "consultDate") && answers.date && answers.consultDate > answers.date)
+    errors.consultDate = "Choose a consultation on or before the event date.";
   return errors;
 }

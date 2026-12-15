@@ -4,15 +4,18 @@ import { films } from "@/config/editorial";
 import type { PortfolioProject } from "@/config/portfolio";
 import { bookings, examples } from "./Sample";
 import { Icon, type IconName } from "./Icons";
+import type { RequestSummary } from "@/lib/client-requests";
 export function Stats({
   preview,
-  clientAccess,
+  sections,
+  requests,
   navigate,
   projects,
 }: {
   projects: PortfolioProject[];
   preview: boolean;
-  clientAccess: boolean;
+  sections: string[];
+  requests: RequestSummary[];
   navigate: (name: string) => void;
 }) {
   const published = projects.filter((p) => p.published).length;
@@ -43,7 +46,7 @@ export function Stats({
     ],
     [
       "Client inquiries",
-      examples.length,
+      preview ? examples.length : requests.length,
       "mail",
       "vs 0 prior period",
       "Client Inquiries",
@@ -51,7 +54,7 @@ export function Stats({
     ],
     [
       "Pending bookings",
-      bookings.filter((b) => b.status === "Pending").length,
+      (preview ? bookings : requests).filter(b => b.status === "Pending").length,
       "clock",
       "vs 0 prior period",
       "Bookings",
@@ -59,7 +62,7 @@ export function Stats({
     ],
     [
       "Confirmed bookings",
-      bookings.filter((b) => b.status === "Confirmed").length,
+      (preview ? bookings : requests).filter(b => b.status === "Confirmed").length,
       "calendar",
       "vs 0 prior period",
       "Bookings",
@@ -75,7 +78,7 @@ export function Stats({
     ],
     [
       "Unread messages",
-      2,
+      preview ? 2 : requests.filter(r => r.kind === "contact" && r.status === "New").length,
       "mail",
       "vs 1 prior period",
       "Contact Messages",
@@ -85,7 +88,9 @@ export function Stats({
   return (
     <div className="stats">
       {tiles.map(([title, value, icon, hint, dest, state], i) => {
-        const unavailable = i >= 3 && !preview;
+        const operational = ["Bookings", "Client Inquiries", "Contact Messages"].includes(dest);
+        if (operational && !sections.includes(dest)) return null;
+        const unavailable = dest === "Analytics" && !preview;
         return (
           <div className="stat" key={title}>
             <div className="stat-top">
@@ -95,12 +100,9 @@ export function Stats({
             <strong>{unavailable ? "—" : value.toLocaleString("en-US")}</strong>
             <div className="stat-foot">
               <i className={unavailable ? "off" : ""} />
-              {unavailable ? "Source unconnected" : hint}
+              {unavailable ? "Source unconnected" : operational && !preview ? "Studio requests" : hint}
             </div>
-            {clientAccess &&
-              ["Bookings", "Client Inquiries", "Contact Messages"].includes(
-                dest,
-              ) && (
+            {operational && (
                 <button
                   className="stat-overlay"
                   aria-label={"Open " + title}
@@ -108,7 +110,7 @@ export function Stats({
                 />
               )}
             <span className="sr-only">
-              {state}
+              {operational && !preview ? "Live" : state}
               {i < 3 ? ". Historical comparison unavailable." : ""}
             </span>
           </div>

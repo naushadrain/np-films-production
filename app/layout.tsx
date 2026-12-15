@@ -32,7 +32,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${manrope.variable} ${playfair.variable} ${space.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      {/* Browser extensions can attach attributes to the body before hydration. */}
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <SiteChrome><Header/></SiteChrome>
         <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col">{children}</main>

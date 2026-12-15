@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
 import { bookingFields, contactFields, validate, type Answers } from "@/config/inquiry";
-import { formsEnabled, seal } from "@/lib/inquiries";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { clientRequest } from "@/db/schema";
+import { storeRequest } from "@/lib/client-requests";
+import { inquirySettings, receiptKey, seal } from "@/lib/inquiries";
 const fail = (error: string, status: number) =>
   NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 export async function POST(request: Request) {
-  if (!formsEnabled()) return fail("Online inquiries are temporarily unavailable.", 503);
-  const origin = new URL(process.env.SITE_URL!).origin;
-  if (request.headers.get("origin") !== origin)
+  const { enabled, origin, verify } = inquirySettings();
+  if (!enabled || !origin) return fail("Online inquiries are temporarily unavailable.", 503);
+  if (request.headers.get("origin") !== origin || (!verify && new URL(request.url).origin !== origin))
     return fail("Please submit using the studio website.", 403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return fail("Please submit the form again.", 415);
@@ -37,10 +42,9 @@ export async function POST(request: Request) {
     input.consent !== true ||
     !input.answers ||
     typeof input.answers !== "object" ||
-    !/^[a-f0-9-]{36}$/i.test(input.id ?? "") ||
-    typeof input.token !== "string" ||
-    !input.token ||
-    input.token.length > 2048
+    Array.isArray(input.answers) ||
+    !z.uuidv4().safeParse(input.id).success ||
+    (verify && (typeof input.token !== "string" || !input.token || input.token.length > 2048))
   )
     return fail("Please check your information, privacy consent, and verification.", 400);
   const fields = input.kind === "booking" ? bookingFields : contactFields;
@@ -50,66 +54,75 @@ export async function POST(request: Request) {
     if (typeof value !== "string") return fail("Invalid field.", 400);
     answers[f.key] = value.trim();
   }
-  if (Object.keys(validate(fields, answers)).length)
-    return fail("Please review the required fields and dates.", 422);
+  answers.email = answers.email.toLowerCase();
+  const errors = validate(fields, answers);
+  if (Object.keys(errors).length)
+    return NextResponse.json({ error: "Please review the highlighted fields.", errors }, { status: 422 });
   const reference =
     "NP-" +
-    createHmac("sha256", Buffer.from(process.env.RECEIPT_KEY!, "hex"))
+    createHmac("sha256", receiptKey()!)
       .update(JSON.stringify([input.id, input.kind, answers]))
       .digest("hex")
       .slice(0, 16)
       .toUpperCase();
   try {
-    const check = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET!, response: input.token }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!check.ok) return fail("Verification is unavailable. Please try again.", 503);
-    const verification = await check.json();
-    if (
-      !verification.success ||
-      verification.hostname !== new URL(origin).hostname ||
-      verification.action !== input.kind
-    )
-      return fail("Verification expired. Please complete it again.", 400);
-    const subject = input.kind === "booking" ? "Consultation request" : "Contact inquiry";
-    const consent = "Privacy consent supplied with this request.";
-    const result = await fetch("https://api.resend.com/emails/batch", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + process.env.RESEND_API_KEY,
-        "Idempotency-Key": reference,
-      },
-      body: JSON.stringify([
-        {
-          from: process.env.INQUIRY_FROM,
-          to: [process.env.STUDIO_INBOX],
-          reply_to: answers.email,
-          subject: subject + " · " + reference,
-          text: [
-            subject,
-            reference,
-            ...fields.filter((f) => answers[f.key]).map((f) => f.label + ": " + answers[f.key]),
-            consent,
-          ].join("\n"),
+    if (verify) {
+      const check = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET!, response: input.token }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!check.ok) return fail("Verification is unavailable. Please try again.", 503);
+      const verification = await check.json();
+      if (
+        !verification.success ||
+        verification.hostname !== new URL(origin).hostname ||
+        verification.action !== input.kind
+      )
+        return fail("Verification expired. Please complete it again.", 400);
+    }
+    const saved = await storeRequest(input.id, reference, input.kind, answers);
+    if (saved.reference !== reference) return fail("This request was already submitted with different details.", 409);
+    if (!saved.notifiedAt && process.env.RESEND_API_KEY && process.env.STUDIO_INBOX && process.env.INQUIRY_FROM) {
+      const subject = input.kind === "booking" ? "Consultation request" : "Contact inquiry";
+      const consent = "Privacy consent supplied with this request.";
+      const result = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + process.env.RESEND_API_KEY,
+          "Idempotency-Key": reference,
         },
-        {
-          from: process.env.INQUIRY_FROM,
-          to: [answers.email],
-          reply_to: process.env.STUDIO_INBOX,
-          subject: "NP Films Production · " + reference,
-          text:
-            "Thank you for contacting NP Films Production. Your request reference is " +
-            reference +
-            ". The studio will review your inquiry. A consultation request does not reserve a date.",
-        },
-      ]),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!result.ok || (await result.json()).data?.length !== 2)
-      return fail("We could not confirm receipt. Please retry this request.", 503);
+        body: JSON.stringify([
+          {
+            from: process.env.INQUIRY_FROM,
+            to: [process.env.STUDIO_INBOX],
+            reply_to: answers.email,
+            subject: subject + " · " + reference,
+            text: [
+              subject,
+              reference,
+              ...fields.filter((f) => answers[f.key]).map((f) => f.label + ": " + answers[f.key]),
+              consent,
+            ].join("\n"),
+          },
+          {
+            from: process.env.INQUIRY_FROM,
+            to: [answers.email],
+            reply_to: process.env.STUDIO_INBOX,
+            subject: "NP Films Production · " + reference,
+            text:
+              "Thank you for contacting NP Films Production. Your request reference is " +
+              reference +
+              ". The studio will review your inquiry. A consultation request does not reserve a date.",
+          },
+        ]),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!result.ok || (await result.json()).data?.length !== 2)
+        return fail("Your request was saved. Please retry to send the acknowledgment.", 503);
+      await getDb().update(clientRequest).set({ notifiedAt: new Date() }).where(eq(clientRequest.id, input.id));
+    }
     const response = NextResponse.json({ reference }, { headers: { "Cache-Control": "no-store" } });
     if (input.kind === "booking")
       response.cookies.set(

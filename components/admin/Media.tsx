@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { studies, films } from "@/config/editorial";
@@ -39,7 +40,7 @@ export function Media() {
   const [type, filter] = useState("");
   const [folder, setFolder] = useState("");
   const [active, select] = useState<Asset>();
-  const [message, report] = useState("");
+  const { feedback, setMessage, setSuccess } = useFeedback();
   const urls = useRef<string[]>([]);
   useEffect(() => {
     const items = urls.current;
@@ -74,7 +75,8 @@ export function Media() {
       }),
       ...current,
     ]);
-    report(
+    const reportImport = files.length ? setSuccess : setMessage;
+    reportImport(
       files.length +
         " added to this view. " +
         (files.length < list.length
@@ -115,7 +117,7 @@ export function Media() {
           onChange={(e) => importFiles(e.target.files)}
         />
       </label>
-      <p role="status">{message}</p>
+      <FeedbackMessage feedback={feedback} />
       <div className="cms-tools">
         <input
           aria-label="Search media"
@@ -195,7 +197,7 @@ export function Media() {
                 a.map((v) => (v.url === active.url ? active : v)),
               );
               select(undefined);
-              report("Media details saved in this view.");
+              setSuccess("Media details saved in this view.");
             }}
           >
             {(["alt", "caption", "folder"] as const).map((key) => (

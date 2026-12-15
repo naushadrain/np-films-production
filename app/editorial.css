@@ -119,6 +119,23 @@
   background: var(--hover-red);
   color: white;
 }
+.ed-article-actions {
+  --action-color: #245383;
+}
+.ed-service-action {
+  --action-color: #17604f;
+}
+.ed-next-action {
+  --action-color: #763953;
+}
+.ed .ed-article-actions .ed-button {
+  color: var(--action-color);
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.ed .ed-article-actions .ed-button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
 .ed :disabled {
   opacity: 0.55;
   cursor: not-allowed;

@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 /** Studio editor for the homepage hero slider: upload images, edit copy, reorder, publish. */
 import Image from "next/image";
 import { useState, useTransition } from "react";
@@ -39,7 +40,7 @@ const fields: { key: keyof SlideInput; label: string; hint?: string; long?: bool
 export function HomeSlides({ initial }: { initial: HomeSlide[] }) {
   const [slides, setSlides] = useState(initial);
   const [draft, setDraft] = useState<SlideInput>();
-  const [message, setMessage] = useState("");
+  const { feedback, setMessage, setSuccess } = useFeedback();
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   const busy = pending || uploading;
@@ -50,7 +51,7 @@ export function HomeSlides({ initial }: { initial: HomeSlide[] }) {
         const result = await action();
         if (!result.ok) return setMessage(result.error);
         setSlides(result.slides);
-        setMessage(success);
+        setSuccess(success);
         after?.();
       } catch {
         setMessage("That change could not be saved. Sign in again and retry.");
@@ -95,7 +96,7 @@ export function HomeSlides({ initial }: { initial: HomeSlide[] }) {
         <p className="cms-note">
           Published slides rotate on the homepage in this order. Changes go live as soon as you save.
         </p>
-        <p className="slide-status" role="status">{message}</p>
+        <FeedbackMessage feedback={feedback} className="slide-status" />
         {slides.length ? (
           <ol className="slide-list">
             {slides.map((s, i) => (

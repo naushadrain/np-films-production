@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 /** Studio editor for portfolio projects: photos, category, description, order and visibility. */
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -34,7 +35,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
   const [projects, setProjects] = useState(initial);
   const [filter, setFilter] = useState("");
   const [draft, setDraft] = useState<ProjectInput>();
-  const [message, setMessage] = useState("");
+  const { feedback, setMessage, setSuccess } = useFeedback();
   const [progress, setProgress] = useState("");
   const [pending, start] = useTransition();
   const busy = pending || Boolean(progress);
@@ -54,7 +55,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
         if (!result.ok) return setMessage(result.error);
         setProjects(result.projects);
         after?.();
-        setMessage(success);
+        setSuccess(success);
       } catch {
         setMessage("That change could not be saved. Sign in again and retry.");
       }
@@ -213,7 +214,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
               Cancel
             </button>
             <span className="slide-status" role="status">
-              {message || (draft.images.length ? "" : "Upload at least one photo to save.")}
+              {feedback.message || (draft.images.length ? "" : "Upload at least one photo to save.")}
             </span>
           </div>
         </form>
@@ -249,7 +250,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
           </button>
         ))}
       </div>
-      <p className="slide-status" role="status">{message}</p>
+      <FeedbackMessage feedback={feedback} className="slide-status" />
       {visible.length ? (
         <ol className="slide-list">
           {visible.map((p, i) => (

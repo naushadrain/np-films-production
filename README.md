@@ -41,9 +41,11 @@ Set the following values in the deployment environment before building. Keep ser
 | `STUDIO_INBOX` | Approved, monitored recipient for inquiries. This address is also the reply-to address on customer acknowledgments. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public widget key for the website hostname. |
 | `TURNSTILE_SECRET` | Server-side spam-check credential. |
-| `RECEIPT_KEY` | A cryptographically random 32-byte key encoded as 64 hexadecimal characters, shared by all production instances. Rotating it invalidates existing receipts. |
+| `RECEIPT_KEY` | A 32-byte key encoded as 64 hexadecimal characters. When omitted, the app derives a dedicated receipt key from `BETTER_AUTH_SECRET`. Rotating the active key invalidates existing receipts. |
 
-When configured, the server validates the consent, field values, origin, request size, and spam-check result before submitting two messages as an idempotent email batch. The studio inbox receives the inquiry and acts as the business record. The customer receives an acknowledgment. Provider acceptance triggers success; monitor actual delivery, bounces, and replies in the email provider. Booking confirmation reads an authenticated, encrypted, HTTP-only cookie scoped to the confirmation page with a 30-minute lifetime. A reference alone cannot retrieve it. A request leaves the date pending studio approval.
+Apply migration `0005_client_requests` with `npm run db:migrate` before serving the forms. Valid submissions are saved to PostgreSQL. Retrying the same submission preserves its reference. Booking confirmations use an encrypted, HTTP-only cookie scoped to the confirmation page for 30 minutes. Bookings start pending studio review.
+
+The forms use `SITE_URL` or the configured `BETTER_AUTH_URL` for same-origin checks. Deployed forms require both Turnstile keys and HTTPS. Local development on a loopback origin also supports database-only submissions when both keys are absent. Configure all three inquiry email settings (`RESEND_API_KEY`, `INQUIRY_FROM`, `STUDIO_INBOX`) to enable the studio notification and customer acknowledgment.
 
 ### Verification and launch
 
@@ -56,7 +58,7 @@ The private workspace is at `/admin/dashboard` with sign-in at `/admin/login`. C
 - Configure Better Auth, Neon and the verified Resend sender, review the authentication migration, and bootstrap the first administrator. See [Authentication operations](docs/AUTHENTICATION.md).
 - Set `NP_ADMIN_DATA_DIR` to a private durable directory outside the public web root for existing studio drafts and their activity history. Use a shared persistent volume for multiple instances.
 
-The current release supports authenticated draft editing and deletion. Publishing changes to public routes, permanent media storage, inbox/calendar synchronization and visitor tracking are separate integrations. Public inquiries continue through the existing email flow.
+Client Inquiries lists the booking and contact requests the staff member can access. Bookings includes a Dallas consultation calendar. Clients groups request history by normalized email address, and Contact Messages shows contact submissions. Staff can inspect submitted details and change statuses. Booking access uses `bookings.manage` and contact access uses `customers.manage`. Earlier email-only inquiries stay in the original mailbox.
 
 The configured local production build was exercised using synthetic input and mocked spam-check and mail responses. Browser checks covered the 33 public content routes at 390, 768, and 1440 pixels, including canonical URLs, social images, page titles, internal destinations, and horizontal overflow. Interaction checks covered mobile navigation, the image viewer, film playback, FAQ and journal search, form validation, booking review/edit, both email batch recipients, and private confirmation access. Automated WCAG A/AA checks ran on representative templates. Live delivery and deployment configuration still require testing on the studio’s final domain.
 

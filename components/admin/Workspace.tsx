@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { homeInfo, pages } from "@/config/pages";
@@ -12,8 +13,12 @@ import {
 import { changeDraft, logout } from "@/app/(dashboard)/admin/actions";
 import { Analytics } from "./Analytics";
 import { Bookings, Details, Dialog, Inquiries } from "./Operations";
+import { ClientDesk, clientSections } from "./ClientDesk";
+import type { RequestSummary } from "@/lib/client-requests";
 import { Hero, Portfolio, Stats } from "./Overview";
 import { Media } from "./Media";
+import { JournalEditor } from "./JournalEditor";
+import type { Story } from "@/db/schema";
 import { HomeSlides } from "./HomeSlides";
 import type { HomeSlide } from "@/db/schema";
 import { AboutEditor } from "./AboutEditor";
@@ -56,6 +61,8 @@ type Props = {
   storage?: boolean;
   /** Present only in the live workspace; enables the database-backed hero slider editor. */
   slides?: HomeSlide[];
+  stories?: Story[];
+  requests?: RequestSummary[];
   /** Present only in the live workspace; enables the database-backed About Us editor. */
   about?: AboutContent;
   /** Live portfolio. The sample preview leaves this out and shows bundled samples. */
@@ -76,9 +83,12 @@ export function Workspace({
   history = [],
   storage = false,
   slides,
+  stories,
+  requests = [],
   about,
   projects,
 }: Props) {
+  const [journalCreate, setJournalCreate] = useState(0);
   const [section, setSection] = useState("Dashboard");
   const [dark, setDark] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -89,7 +99,7 @@ export function Workspace({
   const [editor, setEditor] = useState<Editor>();
   const [drafts, setDrafts] = useState(initial);
   const [logs, setLogs] = useState(history);
-  const [message, report] = useState("");
+  const { feedback, setMessage: report, setSuccess } = useFeedback();
   const [busy, setBusy] = useState(false);
   const [previewDraft, viewDraft] = useState<Draft>();
   const options = useMemo(() => {
@@ -103,7 +113,7 @@ export function Workspace({
   }, [sections, preview, role]);
   const canSave = preview || storage;
   const quick = actions.filter(
-    ([, s]) => options.includes(s) && (canSave || !editable.includes(s)),
+    ([, s]) => options.includes(s) && (canSave || !editable.includes(s) || (s === "Blog & Stories" && stories)),
   );
   useEffect(() => {
     const sync = () => {
@@ -131,6 +141,7 @@ export function Workspace({
   function navigate(s: string) {
     const hash = "#" + slug(s);
     if (location.hash !== hash) window.history.pushState(null, "", hash);
+    setJournalCreate(0);
     setSection(s);
     setPopup("");
     setMobile(false);
@@ -142,7 +153,9 @@ export function Workspace({
   }
   function runAction(s: string) {
     navigate(s);
-    if (editable.includes(s)) openEditor(s);
+    if (s === "Blog & Stories" && stories) {
+      setJournalCreate(n => n + 1);
+    } else if (editable.includes(s)) openEditor(s);
   }
   async function save(value: Editor, remove = false, archived = false) {
     if (remove && !window.confirm("Delete this draft?")) return;
@@ -174,7 +187,7 @@ export function Workspace({
         ...l,
       ]);
       setEditor(undefined);
-      report(remove ? "Draft deleted." : "Draft saved.");
+      setSuccess(remove ? "Draft deleted." : "Draft saved.");
     } catch {
       report(
         "Could not save this change. Check the session and storage configuration.",
@@ -210,7 +223,8 @@ export function Workspace({
           <Stats
             projects={projects ?? sampleProjects}
             preview={preview}
-            clientAccess={options.includes("Client Inquiries")}
+            sections={options}
+            requests={requests}
             navigate={navigate}
           />
           <div className="feature-grid">
@@ -226,19 +240,20 @@ export function Workspace({
               {actionButtons()}
             </section>
           </div>
-          {options.includes("Client Inquiries") && (
-            <Inquiries preview={preview} />
-          )}
-          {options.includes("Bookings") && <Bookings preview={preview} />}
+          {options.includes("Client Inquiries") && (preview ? <Inquiries preview /> : <ClientDesk section="Client Inquiries" requests={requests} compact />)}
+          {options.includes("Bookings") && (preview ? <Bookings preview /> : <ClientDesk section="Bookings" requests={requests} compact />)}
           {options.includes("Portfolio") && <Portfolio projects={projects ?? sampleProjects} />}
         </>
       );
     if (section === "Analytics") return <Analytics preview={preview} />;
+    const clientSection = clientSections.find(name => name === section);
+    if (!preview && clientSection) return <ClientDesk key={section} section={clientSection} requests={requests} />;
     if (section === "Client Inquiries") return <Inquiries preview={preview} />;
     if (section === "Bookings") return <Bookings preview={preview} />;
     if (section === "Media Library") return <Media />;
     if (section === "Home Page" && slides) return <HomeSlides initial={slides} />;
     if (section === "Portfolio" && projects) return <PortfolioEditor initial={projects} />;
+    if (section === "Blog & Stories" && stories) return <JournalEditor key={journalCreate} stories={stories} create={journalCreate > 0} legacy={drafts.filter(d => d.section === section)} />;
     if (section === "About Us" && about) return <AboutEditor initial={about} />;
     if (section === "My Profile")
       return (
@@ -608,14 +623,7 @@ export function Workspace({
               <h1>{section}</h1>
             </div>
           )}
-          {message && (
-            <p className="notice" role="status">
-              {message}
-              <button onClick={() => report("")} aria-label="Dismiss message">
-                ×
-              </button>
-            </p>
-          )}
+          <FeedbackMessage feedback={feedback} className="notice" onDismiss={() => report("")} />
           {content()}
         </div>
       </div>
@@ -706,7 +714,7 @@ export function Workspace({
                 onChange={(e) => setEditor({ ...editor, body: e.target.value })}
               />
             </label>
-            {message && <p role="status">{message}</p>}
+            <FeedbackMessage feedback={feedback} />
             <button
               className="primary"
               disabled={busy || !editor.title.trim() || (!preview && !storage)}

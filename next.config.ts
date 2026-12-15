@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       ...pages.map(({ path }) => ({ source: path, destination: "/studio" + path })),
+      { source: "/journal/:slug", destination: "/studio/journal/:slug" },
       // Projects are added from the dashboard, so their addresses are not known here.
       { source: "/portfolio/:slug", destination: "/studio/portfolio/:slug" },
     ];

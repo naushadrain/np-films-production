@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { paragraphs, type AboutContent } from "@/lib/about-page";
-import { articles, packages, processSteps } from "@/config/editorial";
+import type { Story } from "@/db/schema";
+import { packages, processSteps } from "@/config/editorial";
 import type { PortfolioProject } from "@/config/portfolio";
 import { StudyGrid } from "./Collections";
-import { Share } from "./Interactive";
+import { ArticleActions } from "./Interactive";
 
 /** Content is managed from the studio dashboard (About Us section). */
 export function About({ content: c, projects }: { content: AboutContent; projects: PortfolioProject[] }) {
@@ -60,7 +61,7 @@ export function Experience() {
         contact method during planning.
       </p>
       <div className="ed-links">
-        <Link href="/journal/preparing-for-a-portrait-session">Session preparation guide</Link>
+        <Link href="/journal">Studio journal</Link>
         <Link href="/faq">Frequently asked questions</Link>
         <Link className="ed-button" href="/booking">
           Start Your Experience ↗
@@ -140,8 +141,8 @@ export function Packages() {
     </>
   );
 }
-export function Article({ article: a }: { article: (typeof articles)[number] }) {
-  const other = articles.find((item) => a.slug !== item.slug)!;
+export function Article({ article: a, articles }: { article: Story; articles: Story[] }) {
+  const other = articles.find((item) => a.slug !== item.slug);
   const words = a.sections.flat().join(" ").split(/\s+/).length;
   return (
     <>
@@ -149,17 +150,16 @@ export function Article({ article: a }: { article: (typeof articles)[number] }) 
         NP Films Production · <time dateTime={a.date}>{a.date}</time> ·{" "}
         {Math.max(1, Math.ceil(words / 200))} min read
       </p>
-      {a.sections.map(([title, copy]) => (
-        <section className="ed-copy" key={title}>
+      {a.sections.map(([title, copy], index) => (
+        <section className="ed-copy" key={index}>
           <h2>{title}</h2>
           <p>{copy}</p>
         </section>
       ))}
-      <Share />
-      <div className="ed-links">
-        <Link href={"/services/" + a.service}>Explore the service</Link>
-        <Link href={"/journal/" + other.slug}>Read next · {other.title}</Link>
-      </div>
+      <ArticleActions>
+        <Link className="ed-button ed-service-action" href={"/services/" + a.service}>Explore the service</Link>
+        {other && <Link className="ed-button ed-next-action" href={"/journal/" + other.slug}>Read next · {other.title}</Link>}
+      </ArticleActions>
     </>
   );
 }
@@ -167,7 +167,7 @@ const draftCopy: Record<string, string[][]> = {
   "privacy-policy": [
     [
       "Information used for inquiries",
-      "When enabled, the forms ask for contact details, service preferences, dates, and planning information. Provide only information relevant to your inquiry.",
+      "The studio stores submitted contact details, service preferences, dates, planning information, and the time of consent. Authorized staff use these details to review and respond to requests.",
     ],
     [
       "Delivery, cookies, and security",
