@@ -1,5 +1,7 @@
-/** Send one image to Wasabi through the studio upload route. Resolves to its public URL. */
-export async function uploadImage(folder: "home-slides" | "about" | "portfolio", file: File) {
+import type { Asset } from "@/db/schema";
+import type { UploadFolder } from "@/lib/uploads";
+/** Send one file to Wasabi through the studio upload route. Resolves to its public URL. */
+export async function uploadMedia(folder: UploadFolder, file: File) {
   const body = new FormData();
   body.set("folder", folder);
   body.set("file", file);
@@ -11,5 +13,6 @@ export async function uploadImage(folder: "home-slides" | "about" | "portfolio",
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.url) throw new Error(data.error ?? "Upload failed. Try again.");
-  return data.url as string;
+  return data as {url:string;asset?:Asset};
 }
+

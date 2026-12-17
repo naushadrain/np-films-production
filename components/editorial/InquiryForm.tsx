@@ -5,9 +5,7 @@ import { SuccessAlert } from "@/components/feedback/SuccessAlert";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  bookingFields,
-  contactFields,
-  steps,
+  formCatalog,type CatalogOptions,
   validate,
   type Answers,
   type Kind,
@@ -57,13 +55,14 @@ function Verification({ kind, onToken }: { kind: Kind; onToken: (s: string) => v
     </>
   );
 }
-export function InquiryForm({ kind, enabled, verify }: { kind: Kind; enabled: boolean; verify: boolean }) {
+export function InquiryForm({ kind, enabled, verify,options }: { options:CatalogOptions;kind: Kind; enabled: boolean; verify: boolean }) {
+  const {steps,contactFields,bookingFields}=formCatalog(options);
   const search = useSearchParams();
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Answers>(() => ({
-    service: search.get("service") ?? "",
-    package: search.get("package") ?? "",
+    service: options.service.find(s=>s===search.get("service"))??"",
+    package: options.package.find(s=>s===search.get("package"))??"",
   }));
   const [errors, setErrors] = useState<Answers>({});
   const [consent, setConsent] = useState(false);

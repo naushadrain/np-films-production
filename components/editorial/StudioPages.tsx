@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { paragraphs, type AboutContent } from "@/lib/about-page";
 import type { Story } from "@/db/schema";
-import { packages, processSteps } from "@/config/editorial";
+import type {Item} from "@/config/content";
 import type { PortfolioProject } from "@/config/portfolio";
 import { StudyGrid } from "./Collections";
 import { ArticleActions } from "./Interactive";
@@ -40,13 +40,13 @@ export function About({ content: c, projects }: { content: AboutContent; project
     </>
   );
 }
-export function Experience() {
+export function Experience({steps}:{steps:Item<"step">[]}) {
   return (
     <>
       <ol className="ed-process">
-        {processSteps.map(([title, copy], i) => (
+        {steps.map(({title,description:copy}, i) => (
           <li key={title}>
-            <small>Step 0{i + 1}</small>
+            <small>Step {String(i+1).padStart(2,"0")}</small>
             <div>
               <h2>{title}</h2>
               <p>{copy}</p>
@@ -70,21 +70,12 @@ export function Experience() {
     </>
   );
 }
-export function Packages() {
-  const focus = [
-    "Ceremony, family groups, and portraits",
-    "Voices, movement, and the edit",
-    "Coordinated still and moving coverage",
-    "Location and time together",
-    "Setting, styling, and image use",
-    "Schedule, key guests, and venue",
-    "A brief built around your priorities",
-  ];
+export function Packages({packages}:{packages:Item<"package">[]}) {
   return (
     <>
       <h2>Compare coverage</h2>
       <p>
-        Request a Quote for pricing in USD. Your proposal identifies the coverage window, crew,
+        Contact the studio for a personalized quote. Your proposal identifies the coverage window, crew,
         edited photographs, film deliverables, gallery access, optional extras, and travel
         conditions.
       </p>
@@ -99,16 +90,16 @@ export function Packages() {
             </tr>
           </thead>
           <tbody>
-            {packages.map((name, i) => (
+            {packages.map(({title:name,price,focus}) => (
               <tr key={name}>
                 <th scope="row">{name}</th>
-                <td>{focus[i]}</td>
+                <td>{focus}</td>
                 <td>
                   <Link
                     href={"/booking?package=" + encodeURIComponent(name)}
                     aria-label={"Request a quote for " + name}
                   >
-                    Request a Quote ↗
+                    {price} ↗
                   </Link>
                 </td>
               </tr>
@@ -135,13 +126,13 @@ export function Packages() {
           <Link href="/cancellation-policy">Cancellation information</Link>
         </p>
       </details>
-      <Link className="ed-button" href="/booking?package=Custom%20coverage">
+      <Link className="ed-button" href={packages.some(p=>p.title==="Custom coverage")?"/booking?package=Custom%20coverage":"/booking"}>
         Request a custom package ↗
       </Link>
     </>
   );
 }
-export function Article({ article: a, articles, studioName }: { article: Story; articles: Story[]; studioName: string }) {
+export function Article({ article: a, articles, studioName,hasService }: {hasService:boolean; article: Story; articles: Story[]; studioName: string }) {
   const other = articles.find((item) => a.slug !== item.slug);
   const words = a.sections.flat().join(" ").split(/\s+/).length;
   return (
@@ -157,7 +148,7 @@ export function Article({ article: a, articles, studioName }: { article: Story; 
         </section>
       ))}
       <ArticleActions>
-        <Link className="ed-button ed-service-action" href={"/services/" + a.service}>Explore the service</Link>
+        <Link className="ed-button ed-service-action" href={hasService?"/services/" + a.service:"/services"}>Explore the service</Link>
         {other && <Link className="ed-button ed-next-action" href={"/journal/" + other.slug}>Read next · {other.title}</Link>}
       </ArticleActions>
     </>

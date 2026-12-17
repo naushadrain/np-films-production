@@ -249,13 +249,13 @@ export const processSteps = [
     "Review the delivery format, usage permissions, timing, and any revisions in your agreed package. Use the contact page for questions about your collection.",
   ],
 ];
-export const studioFaqs = (name: string, location: string) => [
+export const studioFaqs = (name: string, location: string, offerings:Pick<Service,"name"|"question"|"answer">[]=services) => [
   [
     "General photography",
     "Where is the studio based?",
     `${name} is based in ${location}.`,
   ],
-  ...services.map((s) => [s.name, s.question, s.answer]),
+  ...offerings.map((s) => [s.name, s.question, s.answer]),
   [
     "Packages and pricing",
     "Where can I find a price?",

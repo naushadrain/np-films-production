@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { frames } from "@/components/home/Photo";
-import { services } from "@/config/editorial";
+import { publicEntries } from "@/lib/content";
+import {listed} from "@/config/content";
 import { getDb } from "@/db";
 import { journalStory, type Story } from "@/db/schema";
 import { authDb } from "@/db/auth-client";
@@ -20,7 +21,7 @@ const fields = z.object({
   category: shortText,
   intro: z.string().trim().min(1).max(500),
   frame: z.enum(Object.keys(frames) as [Story["frame"], ...Story["frame"][]]),
-  service: z.string().refine(value => services.some(service => service.slug === value), "Choose a service."),
+  service: slugName.or(z.literal("")),
   date: z.iso.date(),
   sections: z.array(z.tuple([shortText, z.string().trim().min(1).max(10000)])).min(1).max(50),
   published: z.boolean(),
@@ -31,6 +32,7 @@ export async function saveStory(input: Story, create: boolean) {
   const parsed = fields.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { slug, ...values } = parsed.data;
+  if(values.service&&!listed(await publicEntries(),"service").some(s=>s.slug===values.service))return {error:"Select a published service or all services."};
   const db = getDb();
   const rows = create
     ? await db.insert(journalStory).values(parsed.data).onConflictDoNothing().returning({slug: journalStory.slug})

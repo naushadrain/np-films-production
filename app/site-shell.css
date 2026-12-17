@@ -553,17 +553,13 @@ body:has(#main-content > [data-home-hero]) .site-header:not([data-scrolled]) {
   flex-wrap: wrap;
 }
 
-.footer-brand .socials > :is(a, [aria-disabled]) {
+.footer-brand .socials > a {
   display: grid;
   place-items: center;
   width: 2.75rem;
   min-height: 2.75rem;
   border: 1px solid var(--interactive);
   border-radius: 50%;
-}
-
-.footer-brand .socials > [aria-disabled] {
-  opacity: .5;
 }
 
 .footer-bottom {

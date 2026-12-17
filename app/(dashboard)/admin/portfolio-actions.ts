@@ -23,7 +23,7 @@ const projectInput = z.object({
   images: z
     .array(
       z.object({
-        url: storedImage.refine((u) => /^\/(?:home|media\/portfolio)\//.test(u), "Upload an image."),
+        url: storedImage.refine((u) => /^\/(?:home|media\/(?:portfolio|library|editorial|gallery))\//.test(u), "Upload an image."),
         alt: z.string().trim().max(200),
       }),
     )
@@ -45,7 +45,7 @@ async function releaseImages(urls: string[]) {
   if (!urls.length) return;
   const rows = await getDb().select({ images: table.images }).from(table);
   const used = new Set(rows.flatMap((row) => row.images.map((image) => image.url)));
-  await Promise.all(urls.filter((url) => !used.has(url)).map(removeUpload));
+  await Promise.all(urls.filter((url) => !used.has(url)).map(url=>removeUpload(url)));
 }
 
 /** A readable, unused address. Category names are reserved because they share /portfolio/<slug>. */

@@ -19,6 +19,8 @@ describe("studio access boundaries", () => {
     expect(workspaceSections([])).not.toContain("Bookings");
   });
   it("unions exact permissions without granting unrelated sections", () => {
+    expect(workspaceSections(grants.ACCOUNTANT)).toContain("Invoices");
+    expect(workspaceSections(["customers.manage","cms.manage"])).not.toContain("Invoices");
     const s = workspaceSections(["cms.manage", "bookings.manage"]);
     expect(s).toContain("Bookings");
     expect(s).toContain("Portfolio");

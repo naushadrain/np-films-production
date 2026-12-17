@@ -1,5 +1,5 @@
 import type { Frame } from "@/components/home/Photo";
-import { categories, films, services } from "./editorial";
+import { categories, services } from "./editorial";
 
 export type PageInfo = {
   path: string;
@@ -22,6 +22,7 @@ function page(
   return { path, title, label, description, frame, noindex };
 }
 export const pages = [
+  page("/gallery","Photography gallery","Collections","Explore selected photographs from the studio.","ceremony"),
   page(
     "/services",
     "Every story deserves to be beautifully told.",
@@ -40,7 +41,7 @@ export const pages = [
     "/films",
     "Some moments are meant to be felt again.",
     "Stories in motion",
-    "Explore silent wedding film studies and the choices that turn a sequence of images into a story.",
+    "Watch the studio’s films and explore the stories behind each edit.",
     "vows",
   ),
   page(
@@ -116,7 +117,6 @@ export const pages = [
     "camera",
     true,
   ),
-  ...services.map((s) => page("/services/" + s.slug, s.heading, s.name, s.intro, s.frame)),
   // Individual projects live in the database; see lib/portfolio.ts.
   ...categories.map((c) =>
     page(
@@ -133,10 +133,9 @@ export const pages = [
     "/films/wedding-films",
     "Wedding films",
     "Film collection",
-    "A collection of wedding motion studies exploring light, gesture, and the rhythm of a celebration.",
+    "Explore wedding stories through light, gesture, and the rhythm of a celebration.",
     "ceremony",
   ),
-  ...films.map((f) => page("/films/" + f.slug, f.title, "Wedding film study", f.story, f.frame)),
 ];
 export const homeInfo = page(
   "/",

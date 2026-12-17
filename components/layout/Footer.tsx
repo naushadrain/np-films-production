@@ -1,6 +1,8 @@
 import { DestinationLink } from "./DestinationLink";
 import { cacheLife } from "next/cache";
-import { bookingUrl, legalLinks, published, quickLinks, serviceLinks, type Destination } from "@/config/navigation";
+import {listed} from "@/config/content";
+import {linkedEntries,serviceLinks} from "@/lib/content";
+import { bookingUrl, type Destination } from "@/config/navigation";
 import { publicSettings } from "@/lib/website-settings";
 import { BrandLogo, BookingButton, ContactIcon, Contacts, SocialLinks } from "./Brand";
 import { BackToTop } from "./BackToTop";
@@ -31,20 +33,17 @@ async function copyrightYear() {
 }
 
 export async function Footer() {
-  const [year, site] = await Promise.all([copyrightYear(), publicSettings()]);
+  const [year,site,entries]=await Promise.all([copyrightYear(),publicSettings(),linkedEntries()]);
+  const links=(group:string)=>listed(entries,"footer").filter(l=>l.group===group).map(l=>({label:l.title,href:l.href}));
   return <footer className="site-footer">
     <FooterCTA/>
     <div className="shell footer-grid">
       <div className="footer-brand"><BrandLogo name={site.name}/><p className="tagline">{site.tagline}</p>
         <p className="intro">{site.name} captures authentic emotions and unforgettable moments through photography and cinematic filmmaking. Every frame is crafted to tell a story that lasts a lifetime.</p>
-        <SocialLinks email={site.email} name={site.name} showUnconfigured/>
+        <SocialLinks email={site.email} name={site.name}/>
       </div>
-      <FooterLinks title="Explore" links={quickLinks}/>
-      <section><h2>Our Services</h2><ul>
-        {serviceLinks.map(item => <li key={item.href}>{published.has(item.href)
-          ? <DestinationLink href={item.href}>{item.label}</DestinationLink>
-          : <span className="service-name">{item.label}</span>}</li>)}
-      </ul></section>
+      <FooterLinks title="Explore" links={links("Explore")}/>
+      <FooterLinks title="Our Services" links={serviceLinks(entries)}/>
       <div><h2>Get In Touch</h2><address>
         <p><ContactIcon type="location"/>{site.location}</p>
         <Contacts settings={site} footer/>{site.businessHours && <p>{site.businessHours}</p>}
@@ -52,7 +51,7 @@ export async function Footer() {
       </address></div>
     </div>
     <div className="shell footer-bottom"><small>© {year} {site.name}. All rights reserved.</small>
-      {legalLinks.map(item => <DestinationLink key={item.href} href={item.href}>{item.label}</DestinationLink>)}<BackToTop/>
+      {links("Legal").map(item => <DestinationLink key={item.href} href={item.href}>{item.label}</DestinationLink>)}<BackToTop/>
     </div>
   </footer>;
 }

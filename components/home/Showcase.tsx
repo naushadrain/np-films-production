@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Photo, type Frame } from "./Photo";
+import type {Item} from "@/config/content";
 import type { PublicSlide } from "@/lib/home-slides";
 
 /** Slides come from the studio dashboard (home_slide table). Each carries its own image and copy. */
-export function Hero({ slides }: { slides: PublicSlide[] }) {
+export function Hero({ slides, children }: { slides: PublicSlide[]; children?: React.ReactNode }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(true);
@@ -46,6 +46,7 @@ export function Hero({ slides }: { slides: PublicSlide[] }) {
         <Link className="hp-ghost" href="/booking">Book a Consultation</Link>
       </div>
     </div>
+    {children}
     <div className="hp-hero-foot shell"><a href="#studio">↓ &nbsp; Scroll to explore</a>
       <div role="group" aria-label="Slideshow controls">
         {!reduced && slides.length > 1 && <button aria-label={paused ? "Resume slideshow" : "Pause slideshow"} onClick={() => setPaused(!paused)}>{paused ? "▶" : "Ⅱ"}</button>}
@@ -55,17 +56,17 @@ export function Hero({ slides }: { slides: PublicSlide[] }) {
   </section>;
 }
 
-export function Film({ title, file, frame, description, hero = false }: {title: string; file: string; frame: Frame; description: string; hero?: boolean}) {
+export function Film({title,video,poster,story:description,hero=false}:Item<"film">&{hero?:boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [playing, setPlaying] = useState(false);
   return <article className="hp-film">
     <button className={hero ? "ed-button" : "hp-cover"} aria-label={`Play ${title}`} onClick={() => { dialog.current?.showModal(); setPlaying(true); }}>
-      {hero ? "Play film preview" : <Photo frame={frame}/>}<span aria-hidden="true">▶</span>
+      {hero ? "Play film preview" : <Image src={poster} alt="" fill sizes="100vw"/>}<span aria-hidden="true">▶</span>
     </button>
     {!hero && <><h3>{title}</h3><p>{description}</p></>}
     <dialog ref={dialog} aria-label={title} onClose={() => setPlaying(false)}>
       <div className="hp-player-head"><strong>{title}</strong><button onClick={() => dialog.current?.close()}>Close ×</button></div>
-      {playing && <video src={`/home/${file}.mp4`} poster={`/home/${frame}.jpg`} controls autoPlay muted playsInline aria-label={description}/>}
+      {playing && <video src={video} poster={poster} controls autoPlay playsInline aria-label={description}/>}
     </dialog>
   </article>;
 }

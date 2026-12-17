@@ -1,6 +1,7 @@
 export const socialPlatforms = ["instagramUSA", "instagramNepal", "facebook", "twitter", "tiktok", "youtube"] as const;
 export type SocialPlatform = typeof socialPlatforms[number];
 export type SocialProfiles = Partial<Record<SocialPlatform, string>>;
+export type StudioProfiles = Partial<Record<SocialPlatform, { url: string; enabled: boolean }>>;
 
 interface SiteConfig {
   name: string;

@@ -51,7 +51,16 @@ The forms use `SITE_URL` or the configured `BETTER_AUTH_URL` for same-origin che
 
 #### Studio administration
 
-Open `/admin/preview` for a sample workspace. Catalog totals come from the existing public content registry. Sample client records and analytics are confined to the preview. Preview drafts survive refreshes in the same tab. Imported media previews last for the current view.
+Open `/admin/preview` for a sample workspace. New catalog entries and media in preview stay in the browser and reset on reload. Preview never writes to the database or uploads files. Testimonial previews use tab storage.
+
+#### Content publishing
+
+Apply migration `0009_studio_content` with `npm run db:migrate` before deploying the editors. It creates ten tables and seeds the site's existing service, film, experience, package and menu content. Existing portfolio, story, slide, about and testimonial records remain in their own tables. Earlier file-based drafts are available through dashboard search.
+
+Save an entry as a draft to keep it out of public listings. Publishing refreshes the public catalog. Lower display order numbers appear first. Gallery, film and service addresses are fixed once created. The Experience editor has separate Steps and FAQs tabs. Header, footer and SEO links use website paths. Hidden pages drop out of the menus and sitemap.
+
+Configure Wasabi using the server variables in `.env.example`. Allow multipart uploads up to 51 MB at the host and reverse proxy. JPEG, PNG, WebP and AVIF images can be up to 10 MB each. MP4 and WebM films can be up to 50 MB each. Uploaded media is public by URL even when the entry is a draft. Never upload private client files. The Media Library retains gallery, film, editorial and library uploads for reuse. Removing a reference leaves shared media in storage. The gallery at `/gallery` is a public showcase.
+
 
 The private workspace is at `/admin/dashboard` with sign-in at `/admin/login`. Configure the following on the server before using it:
 

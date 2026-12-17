@@ -85,6 +85,11 @@ export const steps: { title: string; fields: Field[] }[] = [
   { title: "Review and submit", fields: [] },
 ];
 export const bookingFields = steps.flatMap((s) => s.fields);
+export type CatalogOptions={service:string[];package:string[]};
+export function formCatalog(options:CatalogOptions){
+  const adapt=(f:Field)=>f.key==="service"||f.key==="package"?{...f,options:options[f.key]}:f;
+  return {steps:steps.map(s=>({...s,fields:s.fields.map(adapt)})),bookingFields:bookingFields.map(adapt),contactFields:contactFields.map(adapt)};
+}
 export function validate(fields: Field[], answers: Answers) {
   const errors: Answers = {};
   const now = new Date();

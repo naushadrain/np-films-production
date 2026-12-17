@@ -1,29 +1,34 @@
 "use client";
-import { FeedbackMessage, useFeedback } from "@/components/feedback/Feedback";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { homeInfo, pages } from "@/config/pages";
 import {
   allowed,
-  editable,
   groups,
   roles,
   type Draft,
 } from "@/lib/admin-model";
-import { changeDraft, logout } from "@/app/(dashboard)/admin/actions";
+import { logout } from "@/app/(dashboard)/admin/actions";
 import { Analytics } from "./Analytics";
 import { Bookings, Details, Dialog, Inquiries } from "./Operations";
 import { ClientDesk, clientSections } from "./ClientDesk";
 import type { RequestSummary } from "@/lib/client-requests";
 import { Hero, Portfolio, Stats } from "./Overview";
+import {ContentEditor} from "./ContentEditor";
+import {Library} from "./Library";
+import {defaultEntries} from "@/config/content-defaults";
+import {kinds,sections as contentSections,listed,type Entry} from "@/config/content";
+import type {Asset} from "@/db/schema";
 import { Media } from "./Media";
+import { mediaUsage } from "@/config/media-usage";
 import { JournalEditor } from "./JournalEditor";
 import { TestimonialsEditor } from "./TestimonialsEditor";
+import { testimonialInput } from "@/config/testimonials";
 import { defaultSettings, type SettingsSnapshot } from "@/config/website-settings";
 import { WebsiteSettingsEditor } from "./WebsiteSettingsEditor";
 import { SocialLinksEditor } from "./SocialLinksEditor";
-import type { SocialProfiles } from "@/config/site";
+import type { StudioProfiles } from "@/config/site";
 import type { Story, Testimonial } from "@/db/schema";
 import { HomeSlides } from "./HomeSlides";
 import type { HomeSlide } from "@/db/schema";
@@ -34,10 +39,16 @@ import type { AboutContent } from "@/lib/about-page";
 import { examples } from "./Sample";
 import { Icon, sectionIcon } from "./Icons";
 import "./workspace.css";
+import { InvoiceSkeleton } from "./invoices/InvoiceSkeleton";
+import DashboardLoading from "@/app/(dashboard)/admin/dashboard/loading";
+const InvoiceManager = dynamic(() => import("./invoices/Manager"), {
+  loading: InvoiceSkeleton,
+});
 
 const actions = [
   ["Add portfolio project", "Portfolio"],
   ["Upload photographs", "Media Library"],
+  ["Create photo gallery","Photography Gallery"],
   ["Add cinematic film", "Cinematic Films"],
   ["Create photography package", "Packages"],
   ["Add testimonial", "Testimonials"],
@@ -45,31 +56,22 @@ const actions = [
   ["Manage bookings", "Bookings"],
   ["Update website content", "Home Page"],
 ];
-const catalogPaths: Record<string, string[]> = {
-  "Home Page": ["/"],
-  "About Us": ["/about"],
-  "Cinematic Films": ["/films/"],
-  Services: ["/services/"],
-  Experience: ["/experience", "/faq"],
-  Packages: ["/packages"],
-  "Blog & Stories": ["/journal/"],
-  "Header & Navigation": ["/"],
-  "Footer Management": ["/contact"],
-  "Website Settings": ["/contact"],
-};
 type Props = {
   preview?: boolean;
   role: string;
   sections?: string[];
+  directory?: React.ReactNode;
+  securityEvents?: React.ReactNode;
   email: string;
   initial?: Draft[];
   history?: string[];
-  storage?: boolean;
   /** Present only in the live workspace; enables the database-backed hero slider editor. */
   slides?: HomeSlide[];
   stories?: Story[];
+  entries?:Entry[]|null;
+  media?:Asset[]|null;
   testimonials?: Testimonial[] | null;
-  socials?: SocialProfiles;
+  socials?: StudioProfiles;
   settings?: SettingsSnapshot | null;
   requests?: RequestSummary[];
   /** Present only in the live workspace; enables the database-backed About Us editor. */
@@ -77,7 +79,6 @@ type Props = {
   /** Live portfolio. The sample preview leaves this out and shows bundled samples. */
   projects?: PortfolioProject[];
 };
-type Editor = { section: string; title: string; body: string; id?: string };
 const slug = (name: string) =>
   name
     .toLowerCase()
@@ -87,22 +88,48 @@ export function Workspace({
   preview = false,
   role,
   sections,
+  directory,
+  securityEvents,
   email,
   initial = [],
   history = [],
-  storage = false,
-  slides,
-  stories,
+  slides:liveSlides,
+  stories:liveStories,
+  entries,media,
   testimonials,
-  socials,
+  socials:liveSocials,
   settings,
   requests = [],
-  about,
-  projects,
+  about:liveAbout,
+  projects:liveProjects,
 }: Props) {
+  const [demoProjects,setDemoProjects]=useState(sampleProjects);
+  const [demoSlides,setDemoSlides]=useState<HomeSlide[]>([]);
+  const [demoAbout,setDemoAbout]=useState(liveAbout);
+  const [demoStories,setDemoStories]=useState<Story[]>([]);
+  const [demoSocials,setDemoSocials]=useState<StudioProfiles>({});
+  const slides=preview?demoSlides:liveSlides;
+  const stories=preview?demoStories:liveStories;
+  const projects=preview?demoProjects:liveProjects;
+  const about=preview?demoAbout:liveAbout;
+  const socials=preview?demoSocials:liveSocials;
+  const [demoEntries,setDemoEntries]=useState(defaultEntries);
+  const catalogEntries=preview?demoEntries:entries;
+  const [quickCreate,setQuickCreate]=useState("");
   const [journalCreate, setJournalCreate] = useState(0);
   const [testimonialCreate, setTestimonialCreate] = useState(0);
-  const [section, setSection] = useState("Dashboard");
+  const [demoQuotes, setDemoQuotes] = useState<Testimonial[]>([]);
+  const [section, setSection] = useState("");
+  const [slidePage, setSlidePage] = useState("");
+  function openSlidePage(page: string) {
+    if (page) window.history.pushState(null, "", "#home-page/" + page);
+    else window.history.replaceState(null, "", "#home-page");
+    setSlidePage(page);
+    window.scrollTo({ top: 0 });
+  }
+  function canLeaveInvoices() {
+    return window.dispatchEvent(new Event("studio:leave-section", { cancelable: true }));
+  }
   const router = useRouter();
   const [retryingSettings, retrySettings] = useTransition();
   const [dark, setDark] = useState(false);
@@ -111,11 +138,8 @@ export function Workspace({
   const [closed, setClosed] = useState<string[]>([]);
   const [popup, setPopup] = useState("");
   const [query, setQuery] = useState("");
-  const [editor, setEditor] = useState<Editor>();
   const [drafts, setDrafts] = useState(initial);
-  const [logs, setLogs] = useState(history);
-  const { feedback, setMessage: report, setSuccess } = useFeedback();
-  const [busy, setBusy] = useState(false);
+  const logs=history;
   const [previewDraft, viewDraft] = useState<Draft>();
   const options = useMemo(() => {
     if (sections) return sections;
@@ -126,14 +150,18 @@ export function Workspace({
           .filter((name) => allowed(sampleRole, name))
       : [];
   }, [sections, preview, role]);
-  const canSave = preview || storage;
-  const quick = actions.filter(
-    ([, s]) => options.includes(s) && (canSave || !editable.includes(s) || (s === "Blog & Stories" && stories) || (s === "Testimonials" && testimonials)),
-  );
+  const quick=actions.filter(([,s])=>options.includes(s)&&(s!=="Testimonials"||preview||testimonials));
   useEffect(() => {
     const sync = () => {
       const key = location.hash.slice(1);
-      setSection(options.find((s) => slug(s) === key) ?? "Dashboard");
+      if (key !== "invoices" && !canLeaveInvoices()) {
+        window.history.replaceState(null, "", "#invoices");
+        return;
+      }
+      setQuickCreate("");setJournalCreate(0);setTestimonialCreate(0);
+      const page = key.match(/^home-page\/(new|edit\/[^/]+)$/)?.[1] ?? "";
+      setSlidePage(page);
+      setSection(options.find((s) => slug(s) === (page ? "home-page" : key)) ?? "Dashboard");
       setMobile(false);
       setPopup("");
     };
@@ -145,6 +173,8 @@ export function Workspace({
         if (preview) {
           const saved = sessionStorage.getItem("np-demo-drafts");
           if (saved) setDrafts(JSON.parse(saved));
+          const quotes = sessionStorage.getItem("np-demo-testimonials");
+          if (quotes) setDemoQuotes(testimonialInput.array().parse(JSON.parse(quotes)));
         }
       } catch {}
     });
@@ -154,65 +184,23 @@ export function Workspace({
     };
   }, [options, preview]);
   function navigate(s: string) {
+    if (s !== "Invoices" && !canLeaveInvoices()) return false;
     const hash = "#" + slug(s);
     if (location.hash !== hash) window.history.pushState(null, "", hash);
+    setSlidePage("");
+    setQuickCreate("");
     setJournalCreate(0);
     setTestimonialCreate(0);
-    setSection(s);
+    setSection(s);window.scrollTo({top:0});
     setPopup("");
     setMobile(false);
-    report("");
+    return true;
   }
-  function openEditor(s: string, title = "", body = "", id?: string) {
-    setPopup("");
-    setEditor({ section: s, title, body, id });
-  }
-  function runAction(s: string) {
-    navigate(s);
-    if (s === "Blog & Stories" && stories) {
-      setJournalCreate(n => n + 1);
-    } else if (s === "Testimonials" && !preview) {
-      setTestimonialCreate(n => n + 1);
-    } else if (editable.includes(s)) openEditor(s);
-  }
-  async function save(value: Editor, remove = false, archived = false) {
-    if (remove && !window.confirm("Delete this draft?")) return;
-    if (busy) return;
-    setBusy(true);
-    try {
-      const d: Draft = preview
-        ? {
-            ...value,
-            archived,
-            id: value.id ?? crypto.randomUUID(),
-            date: new Date().toISOString(),
-          }
-        : await changeDraft(
-            value.section,
-            value.title,
-            value.body,
-            value.id,
-            remove,
-            archived,
-          );
-      const next = drafts.filter((row) => row.id !== d.id);
-      if (!remove) next.unshift(d);
-      if (preview)
-        sessionStorage.setItem("np-demo-drafts", JSON.stringify(next));
-      setDrafts(next);
-      setLogs((l) => [
-        [d.date, email, remove ? "Removed" : "Saved", d.title].join(" · "),
-        ...l,
-      ]);
-      setEditor(undefined);
-      setSuccess(remove ? "Draft deleted." : "Draft saved.");
-    } catch {
-      report(
-        "Could not save this change. Check the session and storage configuration.",
-      );
-    } finally {
-      setBusy(false);
-    }
+  function runAction(s:string){
+    if (!navigate(s)) return;
+    if(s==="Blog & Stories")setJournalCreate(n=>n+1);
+    else if(s==="Testimonials")setTestimonialCreate(n=>n+1);
+    else if(s!=="Home Page")setQuickCreate(s);
   }
   function actionButtons() {
     return (
@@ -227,6 +215,21 @@ export function Workspace({
       </div>
     );
   }
+  function analytics(){
+    if(preview)return <Analytics/>;
+    const rows=catalogEntries??[];
+    const totals:[string,number][]=[
+      ["Portfolio projects",projects?.filter(p=>p.published).length??0],
+      ["Journal stories",stories?.filter(s=>s.published).length??0],
+      ["Testimonials",testimonials?.filter(t=>t.published).length??0],
+      ...kinds.filter(k=>options.includes(contentSections[k])&&k!=="faq").map((k):[string,number]=>[contentSections[k],listed(rows,k).length]),
+    ];
+    return <section className="cms-panel analytics">
+      <div className="panel-heading"><h2>Published content</h2><span className="tag">Live</span></div>
+      {!catalogEntries?<p className="cms-empty">Catalog data is unavailable.</p>:<div className="bars">{totals.map(([label,n])=><div key={label}><span>{label}</span><meter min={0} max={Math.max(1,...totals.map(([,count])=>count))} value={n}/><b>{n}</b></div>)}</div>}
+      {requests.length>0&&<p className="cms-note">{requests.length} requests · {requests.filter(r=>r.status==="Pending").length} pending bookings · {requests.filter(r=>r.status==="New").length} unread messages</p>}
+    </section>
+  }
   function content() {
     if (section === "Dashboard")
       return (
@@ -238,7 +241,7 @@ export function Workspace({
               {preview ? "Sample activity · Dec 09, 2026" : "Current catalog"}
             </span>
           </div>
-          <Stats
+          <Stats galleries={listed(catalogEntries??[],"gallery").length} films={listed(catalogEntries??[],"film").length}
             projects={projects ?? sampleProjects}
             preview={preview}
             sections={options}
@@ -246,7 +249,7 @@ export function Workspace({
             navigate={navigate}
           />
           <div className="feature-grid">
-            {options.includes("Analytics") && <Analytics preview={preview} />}
+            {options.includes("Analytics") && analytics()}
             <section className="cms-panel">
               <div className="panel-heading">
                 <div>
@@ -263,18 +266,36 @@ export function Workspace({
           {options.includes("Portfolio") && <Portfolio projects={projects ?? sampleProjects} />}
         </>
       );
-    if (section === "Analytics") return <Analytics preview={preview} />;
+    if (section === "Analytics") return analytics();
+    if (!preview && section === "Invoices" && options.includes(section))
+      return <InvoiceManager />;
     const clientSection = clientSections.find(name => name === section);
     if (!preview && clientSection) return <ClientDesk key={section} section={clientSection} requests={requests} />;
     if (section === "Client Inquiries") return <Inquiries preview={preview} />;
     if (section === "Bookings") return <Bookings preview={preview} />;
-    if (section === "Media Library") return <Media />;
-    if (section === "Home Page" && slides) return <HomeSlides initial={slides} />;
-    if (section === "Portfolio" && projects) return <PortfolioEditor initial={projects} />;
-    if (section === "Blog & Stories" && stories) return <JournalEditor key={journalCreate} stories={stories} create={journalCreate > 0} legacy={drafts.filter(d => d.section === section)} />;
-    if (section === "About Us" && about) return <AboutEditor initial={about} />;
-    if (section === "Testimonials" && !preview) {
-      if (testimonials) return <TestimonialsEditor key={testimonialCreate} items={testimonials} create={testimonialCreate > 0}
+    if(kinds.some(k=>contentSections[k]===section)||section==="Media Library"){
+      if(section==="Media Library"?(preview||media):catalogEntries){
+        if(section==="Media Library")return <Media previewUsage={preview ? mediaUsage(demoEntries,demoSlides,demoProjects,demoAbout) : undefined}/>;
+        return <ContentEditor key={section+quickCreate} section={section} entries={catalogEntries!} create={!!quickCreate}
+          legacy={drafts.filter(d=>d.section===section)} onPreview={setDemoEntries}
+          extraPaths={[...(projects??[]).filter(p=>p.published).map(p=>"/portfolio/"+p.slug),...(stories??[]).filter(s=>s.published).map(s=>"/journal/"+s.slug)]}/>;
+      }
+      return <section className="cms-panel"><h2>Could not load {section}</h2><p className="cms-note">Check database connectivity and apply the studio content migration.</p><button className="outline-btn" onClick={()=>router.refresh()}>Retry</button></section>;
+    }
+    if (section === "Home Page" && slides) return (
+      <HomeSlides initial={slides} page={slidePage} onNavigate={openSlidePage}
+        onPreview={preview ? setDemoSlides : undefined} />
+    );
+    if (section === "Portfolio" && projects) return <PortfolioEditor key={quickCreate} create={!!quickCreate} initial={projects} onPreview={preview?setDemoProjects:undefined} />;
+    if (section === "Blog & Stories" && stories) return <JournalEditor onPreview={preview?setDemoStories:undefined} services={listed(catalogEntries??[],"service")} key={journalCreate} stories={stories} create={journalCreate > 0} legacy={drafts.filter(d => d.section === section)} />;
+    if (section === "About Us" && about) return <AboutEditor initial={about} onPreview={preview?setDemoAbout:undefined} />;
+    if (section === "Testimonials") {
+      const items = preview ? demoQuotes : testimonials;
+      if (items) return <TestimonialsEditor key={testimonialCreate} items={items} create={testimonialCreate > 0}
+        onPreviewChange={preview ? next => {
+          setDemoQuotes(next);
+          try { sessionStorage.setItem("np-demo-testimonials", JSON.stringify(next)); } catch {}
+        } : undefined}
         legacy={drafts.filter(d => d.section === section)} />;
       return <section className="cms-panel"><h2>Testimonials could not load</h2>
         <button className="outline-btn" onClick={() => router.refresh()}>Retry</button>
@@ -293,14 +314,14 @@ export function Workspace({
         </section>
       );
     }
-    if (section === "Social Media Links" && socials) return <SocialLinksEditor profiles={socials} />;
+    if (section === "Social Media Links" && socials) return <SocialLinksEditor profiles={socials} onPreview={preview?setDemoSocials:undefined} />;
     if (section === "My Profile")
       return (
         <section className="cms-panel">
           <h2>Account details</h2>
           {!preview && (
             <Link href="/admin/account">
-              Manage profile, devices and security ?
+              Manage profile, devices and security ↗
             </Link>
           )}
           <Details
@@ -315,8 +336,8 @@ export function Workspace({
     if (section === "Activity Logs")
       return (
         <section className="cms-panel">
-          <h2>Draft activity</h2>
-          {!preview && <Link href="/admin/users">View security events ?</Link>}
+          <h2>Studio activity</h2>
+          {securityEvents}
           {logs.length ? (
             logs.map((l, i) => (
               <p className="record" key={i}>
@@ -324,17 +345,11 @@ export function Workspace({
               </p>
             ))
           ) : (
-            <p className="cms-empty">Draft changes will appear here.</p>
+            <p className="cms-empty">Studio changes will appear here.</p>
           )}
         </section>
       );
-    if (section === "Users & Roles" && !preview)
-      return (
-        <section className="cms-panel">
-          <h2>Users and permissions</h2>
-          <Link href="/admin/users">Manage users and access ?</Link>
-        </section>
-      );
+    if (section === "Users & Roles" && !preview) return directory;
     if (section === "Users & Roles")
       return (
         <section className="cms-panel">
@@ -356,14 +371,13 @@ export function Workspace({
           </p>
         </section>
       );
-    if (section === "Clients" || section === "Contact Messages")
+    if (preview && (section === "Clients" || section === "Contact Messages"))
       return (
         <section className="cms-panel">
           <h2>
             {section === "Clients" ? "Client directory" : "Message inbox"}
           </h2>
-          {preview ? (
-            (section === "Clients"
+          {(section === "Clients"
               ? examples
               : examples.filter((i) => i.status === "New")
             ).map((i) => (
@@ -373,108 +387,12 @@ export function Workspace({
                   {i.email} · {i.service}
                 </p>
               </div>
-            ))
-          ) : (
-            <p className="cms-empty">Inbox synchronization is pending.</p>
-          )}
+            ))}
         </section>
       );
-    const catalog = [homeInfo, ...pages].filter(
-      (p) =>
-        section === "SEO Management" ||
-        catalogPaths[section]?.some((path) =>
-          path.endsWith("/") && path !== "/"
-            ? p.path.startsWith(path)
-            : p.path === path,
-        ),
-    );
-    const items = drafts.filter((d) => d.section === section);
-    return (
-      <>
-        {(section === "Portfolio" || section === "Photography Gallery") && (
-          <Portfolio
-            projects={projects ?? sampleProjects}
-            full
-            edit={canSave ? (t, b) => openEditor(section, t, b) : undefined}
-          />
-        )}
-        <section className="cms-panel">
-          <div className="panel-heading">
-            <div>
-              <p className="cms-kicker">Editorial workspace</p>
-              <h2>Content drafts</h2>
-            </div>
-            {(preview || storage) && (
-              <button className="primary" onClick={() => openEditor(section)}>
-                <Icon name="plus" />
-                New draft
-              </button>
-            )}
-          </div>
-          <p className="cms-note">
-            {preview
-              ? "Preview drafts stay in this browser tab."
-              : storage
-                ? "Drafts are saved to studio storage."
-                : "Persistent draft storage needs configuration."}{" "}
-            Public-site publishing is pending integration.
-          </p>
-          {items.length ? (
-            items.map((d) => (
-              <div className="draft-row" key={d.id}>
-                <div>
-                  <b>{d.title}</b>
-                  <small>
-                    {d.archived ? "Archived" : "Draft"} · {d.date.slice(0, 10)}
-                  </small>
-                </div>
-                <button onClick={() => viewDraft(d)}>Preview</button>
-                {!d.archived && (
-                  <button
-                    onClick={() => openEditor(section, d.title, d.body, d.id)}
-                  >
-                    Edit
-                  </button>
-                )}
-                <button
-                  disabled={busy}
-                  onClick={() => save(d, false, !d.archived)}
-                >
-                  {d.archived ? "Restore draft" : "Archive"}
-                </button>
-                <button disabled={busy} onClick={() => save(d, true)}>
-                  Delete
-                </button>
-              </div>
-            ))
-          ) : (
-            <p className="cms-empty">No drafts for this section yet.</p>
-          )}
-        </section>
-        {catalog.length > 0 && (
-          <section className="cms-panel">
-            <h2>Website content</h2>
-            {catalog.map((p) => (
-              <div className="record" key={p.path}>
-                <Link href={p.path}>
-                  <b>{p.title} ↗</b>
-                </Link>
-                <p>{p.description}</p>
-                {(preview || storage) && (
-                  <button
-                    className="text-btn"
-                    onClick={() => openEditor(section, p.title, p.description)}
-                  >
-                    Create editing draft
-                  </button>
-                )}
-              </div>
-            ))}
-          </section>
-        )}
-      </>
-    );
+    return <section className="cms-panel"><h2>Unable to load {section}</h2><button className="outline-btn" onClick={()=>router.refresh()}>Retry</button></section>;
   }
+  if (!section) return <DashboardLoading />;
   return (
     <div
       className={
@@ -532,7 +450,7 @@ export function Workspace({
                       title={s}
                       aria-label={s}
                       aria-current={s === section ? "page" : undefined}
-                      onClick={() => navigate(s)}
+                      onClick={e=>{if(!e.ctrlKey&&!e.metaKey){e.preventDefault();navigate(s)}}}
                     >
                       <Icon name={sectionIcon(s)} size={16} />
                       <span>{s}</span>
@@ -576,7 +494,7 @@ export function Workspace({
             <Icon name="menu" />
           </button>
           <nav className="crumb" aria-label="Breadcrumb">
-            <a href="#dashboard" onClick={() => navigate("Dashboard")}>
+            <a href="#dashboard" onClick={e => {e.preventDefault(); navigate("Dashboard")}}>
               Studio
             </a>
             <span>/</span>
@@ -662,8 +580,8 @@ export function Workspace({
               <h1>{section}</h1>
             </div>
           )}
-          <FeedbackMessage feedback={feedback} className="notice" onDismiss={() => report("")} />
-          {content()}
+          {preview&&section!=="Dashboard"&&<p className="cms-note">Sample workspace · Changes stay in this tab.</p>}
+          <Library preview={preview} initial={media??[]}>{content()}</Library>
         </div>
       </div>
       {popup && popup !== "Account" && (
@@ -701,7 +619,7 @@ export function Workspace({
                     <button
                       key={d.id}
                       onClick={() => {
-                        navigate(d.section);
+                        if (!navigate(d.section)) return;
                         viewDraft(d);
                       }}
                     >
@@ -714,53 +632,6 @@ export function Workspace({
               </div>
             </>
           )}
-        </Dialog>
-      )}
-      {editor && (
-        <Dialog
-          title={editor.id ? "Edit draft" : "New draft"}
-          close={() => {
-            if (!busy) setEditor(undefined);
-          }}
-        >
-          <p className="cms-note">
-            {editor.section} · {preview ? "Browser preview" : "Studio draft"}
-          </p>
-          <form
-            className="editor"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (editor.title.trim()) save(editor);
-            }}
-          >
-            <label>
-              Title
-              <input
-                required
-                maxLength={140}
-                value={editor.title}
-                onChange={(e) =>
-                  setEditor({ ...editor, title: e.target.value })
-                }
-              />
-            </label>
-            <label>
-              Content
-              <textarea
-                rows={6}
-                maxLength={8000}
-                value={editor.body}
-                onChange={(e) => setEditor({ ...editor, body: e.target.value })}
-              />
-            </label>
-            <FeedbackMessage feedback={feedback} />
-            <button
-              className="primary"
-              disabled={busy || !editor.title.trim() || (!preview && !storage)}
-            >
-              {busy ? "Saving…" : "Save draft"}
-            </button>
-          </form>
         </Dialog>
       )}
       {previewDraft && (

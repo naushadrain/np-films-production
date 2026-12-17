@@ -1,0 +1,11 @@
+.collection-panel :is(fieldset,select,input,textarea,.slide-upload,.slide-fields) { min-width:0; max-width:100%; }
+.collection-panel .slide-upload { max-width:480px; }
+.collection-panel .about-save { flex-wrap:wrap; z-index:1; }
+.collection-panel .panel-heading { flex-wrap:wrap; gap:14px; }
+.collection-panel .cms-tools input { width:min(100%,340px); }
+.collection-row { padding-block:16px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; border-top:1px solid var(--edge); }
+.collection-row img { object-fit:cover; height:60px; border-radius:7px; }
+.collection-row > div:not(.slide-actions) { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+.collection-row small { display:block; color:var(--sub); margin-top:5px; }
+.collection-panel .slide-actions { gap:9px; }
+.collection-panel .media-preview { max-width:100%; border-radius:8px; }

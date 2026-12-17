@@ -64,6 +64,20 @@
       "when": 1797329200088,
       "tag": "0008_testimonials",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797335646702,
+      "tag": "0009_studio_content",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797399032113,
+      "tag": "0010_social_visibility",
+      "breakpoints": true
     }
   ]
 }

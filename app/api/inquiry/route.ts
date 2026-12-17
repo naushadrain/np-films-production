@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
-import { bookingFields, contactFields, validate, type Answers } from "@/config/inquiry";
+import {inquiryOptions,publicEntries} from "@/lib/content";
+import { formCatalog, validate, type Answers } from "@/config/inquiry";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
     (verify && (typeof input.token !== "string" || !input.token || input.token.length > 2048))
   )
     return fail("Please check your information, privacy consent, and verification.", 400);
+  const {bookingFields,contactFields}=formCatalog(inquiryOptions(await publicEntries()));
   const fields = input.kind === "booking" ? bookingFields : contactFields;
   const answers: Answers = {};
   for (const f of fields) {

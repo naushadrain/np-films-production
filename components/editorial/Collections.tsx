@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { categories, films, services, type Service } from "@/config/editorial";
+import type {Item} from "@/config/content";
+import { categories } from "@/config/editorial";
 import { usesStockPhotos, type PortfolioProject } from "@/config/portfolio";
-import { Photo } from "@/components/home/Photo";
+
 import { Gallery } from "./Interactive";
 
 export function BookingLink({ service, label }: { service: string; label: string }) {
@@ -12,28 +13,27 @@ export function BookingLink({ service, label }: { service: string; label: string
     </Link>
   );
 }
-export function FilmsPlayer({ film }: { film: (typeof films)[number] }) {
+export function FilmsPlayer({ film }: { film: Item<"film"> }) {
   return (
     <video
       className="ed-video"
       controls
-      muted
       playsInline
       preload="none"
-      poster={"/home/" + film.frame + ".jpg"}
-      aria-label={film.title + " — silent editorial motion study"}
-      src={"/home/" + film.file + ".mp4"}
+      poster={film.poster}
+      aria-label={film.title}
+      src={film.video}
     />
   );
 }
-export function ServiceList() {
+export function ServiceList({services}:{services:Item<"service">[]}) {
   return services.map((s) => (
     <article key={s.slug} className="ed-row">
       <div className="ed-image">
-        <Photo frame={s.frame} />
+        <Image src={s.image} alt="" fill sizes="50vw"/>
       </div>
       <div>
-        <small>{s.name}</small>
+        <small>{s.title}</small>
         <h2>{s.heading}</h2>
         <p>{s.intro}</p>
         <ul>
@@ -61,7 +61,7 @@ export function ServiceDetail({
   service: s,
   projects,
 }: {
-  service: Service;
+  service: Item<"service">;
   projects: PortfolioProject[];
 }) {
   const related = projects.filter((p) => p.category === s.category);
@@ -87,7 +87,7 @@ export function ServiceDetail({
         <summary>{s.question}</summary>
         <p>{s.answer}</p>
       </details>
-      <BookingLink service={s.name} label={s.cta} />
+      <BookingLink service={s.title} label={s.cta} />
     </>
   );
 }
@@ -139,7 +139,7 @@ export function Portfolio({ category, projects }: { category?: string; projects:
     </>
   );
 }
-export function Project({ project, projects }: { project: PortfolioProject; projects: PortfolioProject[] }) {
+export function Project({ project, projects,services }: { services:Item<"service">[]; project: PortfolioProject; projects: PortfolioProject[] }) {
   const i = projects.findIndex((p) => p.id === project.id);
   const others = projects.filter((p) => p.id !== project.id);
   const service = services.find((s) => s.category === project.category);
@@ -156,8 +156,8 @@ export function Project({ project, projects }: { project: PortfolioProject; proj
       <div className="ed-links">
         {service ? (
           <>
-            <Link href={"/services/" + service.slug}>{service.name}</Link>
-            <BookingLink service={service.name} label="Book a Similar Session" />
+            <Link href={"/services/" + service.slug}>{service.title}</Link>
+            <BookingLink service={service.title} label="Book a Similar Session" />
           </>
         ) : (
           <Link className="ed-button" href="/booking">
@@ -187,48 +187,44 @@ export function Project({ project, projects }: { project: PortfolioProject; proj
     </>
   );
 }
-export function FilmList() {
+export function FilmList({films,cinema}:{films:Item<"film">[];cinema?:Item<"service">}) {
   return (
     <>
-      <p className="ed-note">
-        Silent motion studies using temporary editorial photography. Commissioned films will appear
-        with client permission.
-      </p>
+      {!films.length&&<p>New films are coming soon.</p>}
       <Link href="/films/wedding-films">Wedding films →</Link>
       {films.map((f) => (
         <article className="ed-film" key={f.slug}>
           <FilmsPlayer film={f} />
+          {f.video.startsWith("/home/")&&<small>Silent editorial study · Sample photography</small>}
           <h2>{f.title}</h2>
           <p>{f.story}</p>
           <Link href={"/films/" + f.slug}>Explore film →</Link>
         </article>
       ))}
-      <Link href="/services/wedding-cinematography">Explore wedding cinematography →</Link>
+      {cinema&&<Link href={"/services/"+cinema.slug}>Explore {cinema.title} →</Link>}
     </>
   );
 }
-export function FilmDetail({ film, projects }: { film: (typeof films)[number]; projects: PortfolioProject[] }) {
-  const gallery = projects.some((p) => p.slug === film.gallery) ? film.gallery : "weddings";
-  const other = films.find((f) => f !== film)!;
-  return (
-    <>
-      <p className="ed-note">Wedding motion study · 9 seconds · Silent · Sample photography</p>
-      <FilmsPlayer film={film} />
-      <h2>Behind the edit</h2>
-      <p>
-        {film.story} Each frame lingers before the next cut, letting changes in scale carry the
-        sequence.
-      </p>
-      <div className="ed-links">
-        <Link href={"/portfolio/" + gallery}>Related photography gallery</Link>
-        <BookingLink service="Wedding Cinematography" label="Book Your Film" />
-      </div>
-      <h2>Also in the collection</h2>
-      <Link href={"/films/" + other.slug}>{other.title} ↗</Link>
-      <nav className="ed-links" aria-label="Film navigation">
-        <Link href={"/films/" + other.slug}>← Previous film</Link>
-        <Link href={"/films/" + other.slug}>Next film →</Link>
-      </nav>
-    </>
-  );
+export function FilmDetail({film,films,projects,cinema}:{film:Item<"film">;films:Item<"film">[];projects:PortfolioProject[];cinema?:Item<"service">}){
+  const gallery=projects.some(p=>p.slug===film.gallery)?film.gallery:"weddings";
+  const i=films.findIndex(f=>f.slug===film.slug);
+  return <>
+    {film.video.startsWith("/home/")&&<p className="ed-note">Silent motion study · Sample photography</p>}
+    <FilmsPlayer film={film}/>
+    <div className="ed-links">
+      <Link href={"/portfolio/"+gallery}>Related photography gallery</Link>
+      <BookingLink service={cinema?.title??""} label="Book Your Film"/>
+    </div>
+    {films.length>1&&<nav className="ed-links" aria-label="Film navigation">
+      <Link href={"/films/"+films[(i+films.length-1)%films.length].slug}>← Previous film</Link>
+      <Link href={"/films/"+films[(i+1)%films.length].slug}>Next film →</Link>
+    </nav>}
+  </>
+}
+export function GalleryList({galleries}:{galleries:Item<"gallery">[]}){
+  if(!galleries.length)return <p>Explore the <Link href="/portfolio">photography portfolio</Link> while new galleries are prepared.</p>;
+  return <div className="ed-grid">{galleries.map(g=><Link className="ed-tile" key={g.slug} href={"/gallery/"+g.slug}>
+    <div className="ed-image"><Image src={g.images[0].url} alt={g.images[0].alt} fill sizes="(max-width:720px) 100vw,50vw"/></div>
+    <h2>{g.title}</h2><p>{g.description}</p>
+  </Link>)}</div>
 }

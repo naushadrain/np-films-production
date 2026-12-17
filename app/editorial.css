@@ -327,6 +327,90 @@
   border: 1px solid var(--interactive);
   font: inherit;
 }
+.contact-layout {
+  display: grid;
+  align-items: start;
+  gap: clamp(2.5rem, 6vw, 6rem);
+}
+.contact-layout > * {
+  min-width: 0;
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.contact-layout h2 {
+  font-size: clamp(2rem, 3.3vw, 3.5rem);
+}
+.contact-details p {
+  margin-top: 1rem;
+}
+.contact-details p:last-of-type {
+  margin-bottom: 1.6rem;
+}
+.contact-details h3 {
+  margin: 2.25rem 0 1rem;
+  font-size: 1.75rem;
+}
+.contact-details .contact-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.625rem;
+  padding: 0.95rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--surface);
+  font-weight: 650;
+  text-decoration: none;
+  transition: box-shadow 180ms, background-color 180ms, color 180ms;
+}
+.contact-row small {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--hover-red);
+}
+.contact-row > span:last-child {
+  font-size: 1.25rem;
+  transition: transform 180ms;
+}
+.contact-details [data-platform] {
+  margin-top: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0;
+  font-weight: 550;
+}
+.contact-details [data-platform]:first-of-type {
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+.contact-details [data-platform]:last-child {
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+}
+.contact-details [data-platform] + [data-platform] {
+  border-top: 1px solid var(--border);
+}
+.contact-details .contact-row:is(:hover, :focus-visible) {
+  color: var(--hover-red);
+  box-shadow: 0 5px 16px #211f201a;
+  outline-color: var(--ink);
+}
+.contact-details [data-platform]:is(:hover, :focus-visible) {
+  background-color: #faf6f5;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contact-row:is(:hover, :focus-visible) > span:last-child {
+    transform: translate(3px, -3px);
+  }
+}
+@media (min-width: 64rem) {
+  .contact-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
 .ed-form {
   max-width: 55rem;
 }

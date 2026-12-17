@@ -1,5 +1,4 @@
-import { categories, services } from "./editorial";
-import { pages } from "./pages";
+import { categories } from "./editorial";
 export interface Destination {
   label: string;
   href: string;
@@ -8,14 +7,13 @@ export interface Destination {
 function link(label: string, href: string, children?: Destination[]): Destination {
   return { label, href, children };
 }
-export const serviceLinks = services.map((s) => link(s.name, "/services/" + s.slug));
 export const bookingUrl = "/booking";
-export const published = new Set(["/", ...pages.map((p) => p.path)]);
 export const menu = [
   link("Home", "/"),
-  link("Services", "/services", [link("All Services", "/services"), ...serviceLinks]),
+  link("Services", "/services"),
   link("Portfolio", "/portfolio", [
     link("All Photography", "/portfolio"),
+    link("Photography Gallery", "/gallery"),
     ...categories.map((c) => link(c[0].toUpperCase() + c.slice(1), "/portfolio/" + c)),
   ]),
   link("Films", "/films", [

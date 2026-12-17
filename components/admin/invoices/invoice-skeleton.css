@@ -1,0 +1,71 @@
+.invoice-skeleton {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  --placeholder: var(--edge, #e6e4de);
+}
+.invoice-skeleton i {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--placeholder);
+}
+.invoice-placeholder-tools {
+  display: flex;
+  justify-content: space-between;
+}
+.invoice-placeholder-tools i {
+  width: min(42%, 200px);
+  height: 38px;
+}
+.invoice-placeholder-summary,
+.invoice-placeholder-table {
+  background: var(--card, #fff);
+  border: 1px solid var(--placeholder);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.invoice-placeholder-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10%;
+  padding: 22px;
+}
+.invoice-placeholder-summary i {
+  height: 46px;
+}
+.invoice-placeholder-table > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1.6fr repeat(4, 1fr) 2fr;
+  gap: 3%;
+  padding: 16px;
+  border-bottom: 1px solid var(--placeholder);
+}
+.invoice-placeholder-table > div:first-child {
+  background: var(--tint, #f4f3ef);
+}
+.invoice-placeholder-table > div:last-child {
+  border-bottom: 0;
+}
+.invoice-placeholder-table > div:not(:first-child) i:last-child {
+  height: 32px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .invoice-skeleton i {
+    animation: invoice-pulse 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes invoice-pulse {
+    to {
+      opacity: 0.38;
+    }
+  }
+}
+@media (max-width: 720px) {
+  .invoice-placeholder-table > div {
+    grid-template-columns: 1fr 1.4fr 1fr 1.7fr;
+  }
+  .invoice-placeholder-table i:nth-child(n + 4):nth-child(-n + 6) {
+    display: none;
+  }
+}

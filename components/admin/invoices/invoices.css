@@ -1,0 +1,529 @@
+.iv {
+  min-width: 0;
+  --line: var(--edge);
+  --paper: var(--canvas);
+  font-size: 14px;
+  line-height: 1.5;
+  --shade: var(--tint);
+}
+.iv fieldset,
+.iv-grid > *,
+.iv-row > * {
+  min-width: 0;
+}
+.iv-controls,
+.iv-card {
+  overflow-wrap: anywhere;
+}
+.iv-top,
+.iv-actions,
+.iv-row,
+.iv-bar,
+.iv-summary > div,
+.bill-head,
+.bill-totals > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.iv-top,
+.iv-actions,
+.iv-bar {
+  flex-wrap: wrap;
+}
+.iv-controls h3,
+.iv-summary span {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.iv-controls h3 {
+  margin: 18px 0 8px;
+}
+.iv a:hover {
+  text-decoration: underline;
+}
+.iv button,
+.iv input:not([type="checkbox"]),
+.iv textarea,
+.iv select {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 7px;
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+}
+.iv input:not([type="checkbox"]),
+.iv textarea,
+.iv select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  min-width: 0;
+}
+.iv button,
+.iv summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.iv button:enabled:hover,
+.iv button[aria-current="true"] {
+  background: var(--tint);
+  border-color: #678170;
+}
+.iv button.primary,
+.iv button[aria-pressed="true"] {
+  color: white;
+  background: var(--forest);
+  border-color: var(--forest);
+}
+.iv button.primary:enabled:hover {
+  background: #385847;
+}
+.iv button:disabled,
+.iv input:disabled,
+.iv input:read-only,
+.iv textarea:disabled,
+.iv select:disabled {
+  cursor: default;
+  opacity: 0.63;
+}
+.iv .danger {
+  color: var(--signal);
+  margin-top: 12px;
+}
+.iv label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 12px 0;
+  min-width: 0;
+}
+.iv input[type="checkbox"] {
+  accent-color: var(--forest);
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.iv-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 475px), 1fr));
+  gap: 10px;
+  margin: 18px 0 12px;
+}
+.iv-summary > div {
+  background: var(--forest);
+  color: white;
+  padding: 20px;
+  border-radius: 12px;
+  justify-content: flex-start;
+  gap: clamp(18px, 5vw, 94px);
+  flex-wrap: wrap;
+}
+.iv-summary b {
+  border: 1px solid #ffffff60;
+  padding: 5px 10px;
+  border-radius: 5px;
+}
+.iv-summary span {
+  color: #d1dbcb;
+}
+.iv-summary strong {
+  display: block;
+  color: white;
+  font-size: clamp(18px, 1.6vw, 26px);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.iv-card {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 16px;
+  background: var(--card);
+}
+.iv-defaults[open] {
+  max-width: 600px;
+}
+.iv-defaults p,
+.iv-list p,
+.iv-history > div {
+  font-size: 13px;
+  margin: 10px 0;
+  color: var(--sub);
+}
+.iv-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 14px 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.iv-bar strong {
+  font-size: 18px;
+}
+.iv-bar p {
+  width: 100%;
+  font-weight: 600;
+  color: var(--signal);
+}
+.iv-actions {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.iv-grid {
+  display: grid;
+  grid-template-columns: minmax(310px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.iv-list {
+  container-type: inline-size;
+  padding: 0;
+  margin-bottom: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.iv-list tbody th {
+  background: transparent;
+  letter-spacing: normal;
+  font-size: 13px;
+}
+.iv-list tbody th button {
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  color: var(--type);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.iv-list tbody tr:hover {
+  background: var(--tint);
+}
+.iv-list .iv-actions {
+  flex-wrap: nowrap;
+}
+.iv-list .iv-actions button {
+  padding: 7px 10px;
+}
+.iv-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 900px;
+  margin: auto;
+}
+.iv-view .iv-preview {
+  order: -1;
+  position: static;
+  max-height: none;
+}
+.iv-print-only {
+  display: none;
+}
+.iv-list td:nth-child(2) {
+  min-width: 120px;
+  max-width: 240px;
+  font-weight: 600;
+  white-space: normal;
+}
+.iv-list tr > :is(:nth-child(5), :nth-child(6), :nth-child(7)) {
+  text-align: right;
+}
+.iv-list small {
+  color: var(--signal);
+  margin-top: 5px;
+  font-weight: 700;
+}
+.iv-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 16px;
+  background: #fff0d1;
+  color: #704619;
+  font-weight: 600;
+}
+.iv-status[data-paid="true"] {
+  background: #dff3e8;
+  color: #18523c;
+}
+.iv-actions label {
+  margin: 0 0 0 8px;
+}
+.iv-list .cms-empty {
+  text-align: center;
+  padding: 40px 16px;
+  white-space: normal;
+}
+.iv-stack {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.iv-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.iv-row {
+  align-items: end;
+  margin-bottom: 14px;
+}
+.iv-row label {
+  margin: 0;
+}
+.iv-service,
+.iv-history > div {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.iv-history pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.iv-preview {
+  position: sticky;
+  top: 100px;
+  max-height: calc(100svh - 115px);
+  overflow: auto;
+  background: var(--shade);
+  container-type: inline-size;
+}
+.bill {
+  background: white;
+  color: #20242a;
+  max-width: 900px;
+  margin: auto;
+  padding: 48px;
+  font:
+    14px/1.5 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bill-head {
+  align-items: flex-start;
+}
+.bill-head > div {
+  max-width: 51%;
+}
+.bill-head > div:last-child {
+  text-align: right;
+}
+.bill-head img {
+  display: block;
+  height: 64px;
+  object-fit: contain;
+  object-position: left;
+  margin-bottom: 12px;
+}
+.bill-head b {
+  font-size: 2em;
+  letter-spacing: 0.06em;
+}
+.bill strong {
+  font-size: 1.15em;
+}
+.bill p,
+.bill td,
+.bill strong {
+  white-space: pre-wrap;
+}
+.bill section,
+.bill table {
+  margin-top: 30px;
+}
+.bill h3 {
+  font: bold 0.85em/1.6 Arial;
+  letter-spacing: 0.07em;
+  margin-bottom: 5px;
+}
+.iv .bill table {
+  font-size: inherit;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.bill th,
+.bill td {
+  text-align: right;
+  padding: 10px 5px;
+  vertical-align: top;
+  border-bottom: 1px solid #e2e4e5;
+}
+.iv .bill th {
+  color: #20242a;
+  font: inherit;
+  font-weight: bold;
+  text-transform: none;
+  letter-spacing: normal;
+  background: #eff1f2;
+}
+.bill th:first-child,
+.bill td:first-child {
+  width: 35%;
+  text-align: left;
+}
+.bill th:nth-child(2) {
+  width: 13%;
+}
+.bill-totals {
+  width: min(100%, 320px);
+  margin: 22px 0 0 auto;
+  break-inside: avoid;
+}
+.bill-totals > div {
+  padding: 4px;
+}
+.bill-totals > div span:last-child {
+  text-align: right;
+}
+.bill-totals > div:nth-child(4),
+.bill-totals > div:last-child {
+  font-weight: bold;
+  border-top: 1px solid #d9dcde;
+  margin-top: 6px;
+  padding-top: 10px;
+}
+.bill-totals > div:last-child {
+  font-size: 1.1em;
+}
+@container (max-width:560px) {
+  .bill {
+    padding: 18px;
+    font-size: 12px;
+  }
+  .bill th,
+  .bill td {
+    padding: 8px 2px;
+  }
+}
+@media (max-width: 1020px) {
+  .iv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .iv-preview {
+    position: static;
+    max-height: none;
+  }
+  .iv-summary > div {
+    gap: 12px;
+    padding: 14px;
+  }
+  .iv-summary b {
+    width: 100%;
+    border: none;
+    padding: 0;
+  }
+  .iv button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .iv-bar {
+    gap: 6px;
+  }
+}
+@container (max-width: 960px) {
+  .iv-list table,
+  .iv-list tbody {
+    display: block;
+  }
+  .iv-list thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .iv-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-bottom: 1px solid var(--line);
+    padding: 14px;
+    gap: 10px;
+    white-space: normal;
+  }
+  .iv-list tbody tr > :is(th, td) {
+    padding: 0;
+    border: none;
+    text-align: left;
+    min-width: 0;
+    max-width: none;
+  }
+  .iv-list tbody td:nth-child(2),
+  .iv-list tbody td:nth-child(7),
+  .iv-list tbody td:last-child {
+    grid-column: 1/-1;
+  }
+  .iv-list tbody td:nth-child(2) {
+    font-size: 16px;
+  }
+  .iv-list tbody td:nth-child(8) {
+    grid-area: 1/2;
+    text-align: right;
+  }
+  .iv-list tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--sub);
+    font-size: 11px;
+  }
+  .iv-list .iv-actions button {
+    flex: 1;
+    min-height: 40px;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body:has(.bill),
+  body:has(.bill) .studio-admin {
+    display: block !important;
+    background: white !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  body:has(.bill) :is(.cms-rail, .cms-top, .module-title, .scrim, .cms-dialog),
+  body:has(.bill) :is(.skip-link, .iv-controls, nextjs-portal),
+  body:has(.bill) > :not(main) {
+    display: none !important;
+  }
+  body:has(.bill) :is(.cms, .cms-body, .cms-main),
+  body:has(.bill) main,
+  .iv,
+  .iv-print-only,
+  .iv-view,
+  .iv-grid,
+  .iv-preview,
+  .bill {
+    display: block !important;
+    overflow: visible;
+    position: static;
+    max-height: none;
+    max-width: none;
+    container-type: normal;
+    margin: 0;
+    padding: 0;
+    background: white;
+  }
+  .bill {
+    font-size: 10pt;
+    print-color-adjust: exact;
+  }
+  .bill thead {
+    display: table-header-group;
+  }
+  .bill tr,
+  .bill-head {
+    break-inside: avoid;
+  }
+}

@@ -6,15 +6,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import {
-  deleteProject,
-  reorderProjects,
-  saveProject,
+  deleteProject as removeLive,
+  reorderProjects as orderLive,
+  saveProject as saveLive,
   type ProjectInput,
 } from "@/app/(dashboard)/admin/portfolio-actions";
 import { categories } from "@/config/editorial";
 import type { PortfolioProject } from "@/config/portfolio";
 import { Icon } from "./Icons";
-import { uploadImage } from "./upload-image";
+import { Dropzone } from "./Dropzone";
+import {AssetPicker,useLibrary} from "./Library";
 
 const RichText = dynamic(() => import("./RichText"), {
   ssr: false,
@@ -31,10 +32,11 @@ const toInput = (p: PortfolioProject): ProjectInput => ({
   published: p.published,
 });
 
-export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
+export function PortfolioEditor({ initial,create,onPreview }: { initial: PortfolioProject[];create:boolean;onPreview?:(items:PortfolioProject[])=>void }) {
+  const {upload,resolve}=useLibrary();
   const [projects, setProjects] = useState(initial);
   const [filter, setFilter] = useState("");
-  const [draft, setDraft] = useState<ProjectInput>();
+  const [draft, setDraft] = useState<ProjectInput|undefined>(create?{title:"",category:categories[0],summary:"",description:"",images:[],published:false}:undefined);
   const { feedback, setMessage, setSuccess } = useFeedback();
   const [progress, setProgress] = useState("");
   const [pending, start] = useTransition();
@@ -47,13 +49,25 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
     window.scrollTo({ top: 0 });
   }
 
+  async function saveProject(value:ProjectInput):ReturnType<typeof saveLive>{
+    if(!onPreview)return saveLive(value);
+    const id=value.id??crypto.randomUUID();
+    const row={...value,id,position:projects.length,slug:projects.find(p=>p.id===id)?.slug??id};
+    return {ok:true,projects:value.id?projects.map(p=>p.id===id?row:p):[...projects,row]};
+  }
+  async function deleteProject(id:string):ReturnType<typeof saveLive>{
+    return onPreview?{ok:true,projects:projects.filter(p=>p.id!==id)}:removeLive(id);
+  }
+  async function reorderProjects(ids:string[]):ReturnType<typeof saveLive>{
+    return onPreview?{ok:true,projects:ids.map(id=>projects.find(p=>p.id===id)!)}:orderLive(ids);
+  }
   function run(action: () => ReturnType<typeof saveProject>, success: string, after?: () => void) {
     setMessage("");
     start(async () => {
       try {
         const result = await action();
         if (!result.ok) return setMessage(result.error);
-        setProjects(result.projects);
+        onPreview?.(result.projects);setProjects(result.projects);
         after?.();
         setSuccess(success);
       } catch {
@@ -68,7 +82,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
     for (const [i, file] of files.entries()) {
       setProgress(`Uploading ${i + 1} of ${files.length}…`);
       try {
-        const url = await uploadImage("portfolio", file);
+        const url = await upload("portfolio", file);
         setDraft((d) => d && { ...d, images: [...d.images, { url, alt: "" }] });
       } catch (error) {
         failed.push(`${file.name}: ${error instanceof Error ? error.message : "Upload failed."}`);
@@ -145,31 +159,19 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
           <div>
             <div className="photo-heading">
               <span className="upload-label">Photos ({draft.images.length})</span>
-              <label className="outline-btn">
-                {progress || "Upload photos"}
-                <input
-                  type="file"
-                  multiple
-                  hidden
-                  accept="image/jpeg,image/png,image/webp,image/avif"
-                  disabled={busy}
-                  onChange={(e) => {
-                    const files = [...(e.currentTarget.files ?? [])];
-                    e.currentTarget.value = "";
-                    if (files.length) void addPhotos(files);
-                  }}
-                />
-              </label>
             </div>
-            <small>
-              Select several at once. JPEG, PNG, WebP or AVIF, up to 10 MB each. The first photo is the cover.
-            </small>
+            <Dropzone label="Add project photos" multiple status={progress} disabled={busy} limit={60-draft.images.length} onFiles={addPhotos} />
+            <AssetPicker disabled={busy||draft.images.length>=60} onPick={asset=>{
+              if(draft.images.some(i=>i.url===asset.url))return setMessage("This photo is already included.");
+              setDraft({...draft,images:[...draft.images,{url:asset.url,alt:asset.alt}]});
+            }}/>
+            <small>The first photo is the cover.</small>
             {draft.images.length > 0 && (
               <ol className="photo-list">
                 {draft.images.map((image, i) => (
                   <li key={image.url}>
                     <div className="slide-thumb">
-                      <Image src={image.url} alt="" fill sizes="240px" />
+                      <Image src={resolve(image.url)} alt="" fill sizes="240px" />
                       {i === 0 && <span className="photo-cover">Cover</span>}
                     </div>
                     <input
@@ -240,8 +242,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
         </button>
       </div>
       <p className="cms-note">
-        Published projects appear on the portfolio in this order, and the first four on the homepage. Changes go live as
-        soon as you save.
+        Published projects appear on the portfolio in this order, and the first four on the homepage.{!onPreview&&" Changes go live as soon as you save."}
       </p>
       <div className="category-tabs" role="group" aria-label="Filter by category">
         {["", ...categories].map((c) => (
@@ -256,7 +257,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
           {visible.map((p, i) => (
             <li key={p.id} className="slide-row" data-hidden={!p.published}>
               <div className="slide-thumb">
-                {p.images[0] && <Image src={p.images[0].url} alt="" fill sizes="120px" />}
+                {p.images[0] && <Image src={resolve(p.images[0].url)} alt="" fill sizes="120px" />}
               </div>
               <div className="slide-copy">
                 <b>{p.title}</b>
@@ -269,7 +270,7 @@ export function PortfolioEditor({ initial }: { initial: PortfolioProject[] }) {
               <div className="slide-actions">
                 <button className="icon-btn" aria-label={`Move ${p.title} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}>↑</button>
                 <button className="icon-btn" aria-label={`Move ${p.title} down`} disabled={busy || i === visible.length - 1} onClick={() => move(i, 1)}>↓</button>
-                {p.published && <Link className="outline-btn" href={"/portfolio/" + p.slug} target="_blank">View ↗</Link>}
+                {p.published && !onPreview && <Link className="outline-btn" href={"/portfolio/" + p.slug} target="_blank">View ↗</Link>}
                 <button
                   className="outline-btn"
                   disabled={busy}

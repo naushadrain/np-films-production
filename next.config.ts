@@ -2,10 +2,17 @@ import type { NextConfig } from "next";
 import { pages } from "./config/pages";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["pdfkit", "nodemailer"],
+  outputFileTracingIncludes: {
+    "/api/admin/invoices/pdf": ["./node_modules/@fontsource/noto-sans-devanagari/files/*400-normal.woff", "./public/brand/np-films-ink.webp"],
+  },
   logging: { browserToTerminal: false },
   async rewrites() {
     return [
       ...pages.map(({ path }) => ({ source: path, destination: "/studio" + path })),
+      { source: "/gallery/:slug", destination: "/studio/gallery/:slug" },
+      { source: "/films/:slug", destination: "/studio/films/:slug" },
+      { source: "/services/:slug", destination: "/studio/services/:slug" },
       { source: "/journal/:slug", destination: "/studio/journal/:slug" },
       // Projects are added from the dashboard, so their addresses are not known here.
       { source: "/portfolio/:slug", destination: "/studio/portfolio/:slug" },

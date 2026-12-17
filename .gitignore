@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/invoices.sqlite*
 
 # next.js
 /.next/

@@ -55,7 +55,7 @@ const sections: { legend: string; image?: { key: Key; label: string }; fields: F
   },
 ];
 
-export function AboutEditor({ initial }: { initial: AboutContent }) {
+export function AboutEditor({ initial,onPreview }: { initial: AboutContent;onPreview?:(value:AboutContent)=>void }) {
   const [draft, setDraft] = useState<AboutInput>(initial);
   const [saved, setSaved] = useState(initial);
   const { feedback, setMessage, setSuccess } = useFeedback();
@@ -76,11 +76,12 @@ export function AboutEditor({ initial }: { initial: AboutContent }) {
           View page ↗
         </Link>
       </div>
-      <p className="cms-note">Changes go live on the website as soon as you save.</p>
+      {!onPreview&&<p className="cms-note">Changes go live on the website as soon as you save.</p>}
       <form
         className="about-form"
         onSubmit={(e) => {
           e.preventDefault();
+          if(onPreview){onPreview(draft);setSaved(draft);setSuccess("Preview updated.");return;}
           start(async () => {
             try {
               const result = await saveAbout(draft);

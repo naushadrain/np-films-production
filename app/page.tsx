@@ -1,11 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
-import { services, studioFaqs } from "@/config/editorial";
+import {publicEntries,pageSeo,questions} from "@/lib/content";
+import {listed} from "@/config/content";
 import { usesStockPhotos } from "@/config/portfolio";
 import { publishedProjects } from "@/lib/portfolio";
 import { homeInfo } from "@/config/pages";
 import { metadataFor, origin } from "@/config/seo";
 import { Film, Hero } from "@/components/home/Showcase";
+import { SocialIcons } from "@/components/layout/Brand";
 import { Photo } from "@/components/home/Photo";
 import { site } from "@/config/site";
 import { publishedSlides } from "@/lib/home-slides";
@@ -15,22 +17,11 @@ import { publishedTestimonials } from "@/lib/testimonials";
 import "./homepage.css";
 
 export async function generateMetadata() {
-  const settings = await publicSettings();
-  return metadataFor({ ...homeInfo, title: settings.homeTitle, description: settings.homeDescription }, settings.name);
+  const [settings,entries]=await Promise.all([publicSettings(),publicEntries()]);
+  return metadataFor(pageSeo({ ...homeInfo, title: settings.homeTitle, description: settings.homeDescription },entries), settings.name);
 }
 
-const journey = [
-  ["Connect", "Start with a conversation about your people, your plans, and what matters most."],
-  ["Plan", "Choose locations, light, and a timeline that gives your day room to breathe."],
-  [
-    "Capture",
-    "Settle into the moment. We follow the emotion and offer direction when you need it.",
-  ],
-  [
-    "Deliver",
-    "Revisit your day through a carefully edited collection of photographs or a finished film.",
-  ],
-];
+
 
 function Heading({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -42,11 +33,15 @@ function Heading({ label, children }: { label: string; children: React.ReactNode
 }
 
 export default async function Home() {
-  const [slides, projects, socials, settings, testimonials] = await Promise.all([
-    publishedSlides(), publishedProjects(), publicSocialLinks(), publicSettings(), publishedTestimonials(),
+  const [slides, projects, socials, settings, testimonials,entries] = await Promise.all([
+    publishedSlides(), publishedProjects(), publicSocialLinks(), publicSettings(), publishedTestimonials(),publicEntries(),
   ]);
   const featured = projects.slice(0, 4);
-  const faqs = studioFaqs(settings.name, settings.location);
+  const services=listed(entries,"service");
+  const film=listed(entries,"film")[0];
+  const journey=listed(entries,"step");
+  const galleries=listed(entries,"gallery");
+  const faqs=questions(entries,settings.name,settings.location);
   const instagram = socials.instagramUSA ?? socials.instagramNepal;
   return (
     <div className="hp" data-home-hero>
@@ -65,7 +60,7 @@ export default async function Home() {
           }).replace(/</g, "\\u003c"),
         }}
       />
-      <Hero slides={slides} />
+      <Hero slides={slides}><SocialIcons links={socials}/></Hero>
       <section id="studio" className="hp-paper">
         <div className="shell hp-split hp-pad">
           <div className="hp-layer">
@@ -91,29 +86,29 @@ export default async function Home() {
           </div>
         </div>
       </section>
-      <section className="shell hp-pad">
+      {services.length>0&&<section className="shell hp-pad">
         <Heading label="What we do">
           Every story deserves to be <em>beautifully told.</em>
         </Heading>
         <div className="hp-services">
           {services.map((service) => (
-            <article key={service.name}>
+            <article key={service.title}>
               <div className="hp-print">
-                <Photo frame={service.frame} />
+                <Image src={service.image} alt="" fill sizes="(max-width:720px) 100vw,50vw"/>
               </div>
-              <h3>{service.name}</h3>
+              <h3>{service.title}</h3>
               <p>{service.intro}</p>
               <Link
                 className="hp-link"
                 href={"/services/" + service.slug}
-                aria-label={"Explore " + service.name}
+                aria-label={"Explore " + service.title}
               >
                 Explore Service →
               </Link>
             </article>
           ))}
         </div>
-      </section>
+      </section>}
       <section id="selected-work" className="hp-paper">
         <div className="shell hp-pad">
           <Heading label="Selected work">
@@ -140,23 +135,19 @@ export default async function Home() {
           <Link className="hp-link" href="/portfolio">
             View Full Portfolio →
           </Link>
+          {galleries.length>0&&<Link className="hp-link" href="/gallery">Photography gallery →</Link>}
         </div>
       </section>
-      <section id="films" className="shell hp-pad">
+      {film&&<section id="films" className="shell hp-pad">
         <Heading label="Stories in motion">
           Some moments are meant to be <em>felt again.</em>
         </Heading>
-        <p className="hp-note">Silent motion studies made with temporary editorial stills.</p>
-        <Film
-          title="A closer look"
-          file="wedding-study"
-          frame="vows"
-          description="Hands, fabric, and the small gestures of a wedding day."
-        />
+        {film.video.startsWith("/home/")&&<p className="hp-note">Silent motion study made with temporary editorial stills.</p>}
+        <Film {...film}/>
         <Link className="hp-link" href="/films">
           View All Films →
         </Link>
-      </section>
+      </section>}
       <section id="founder" className="hp-paper">
         <div className="shell hp-split hp-pad">
           <figure>
@@ -200,13 +191,13 @@ export default async function Home() {
           <Photo frame="bouquet" />
         </div>
       </section>
-      <section className="hp-paper">
+      {journey.length>0&&<section className="hp-paper">
         <div className="shell hp-pad">
           <Heading label="The experience">
             From our first hello to your <em>forever memories.</em>
           </Heading>
           <ol className="hp-steps">
-            {journey.map(([name, description]) => (
+            {journey.map(({title:name,description}) => (
               <li key={name}>
                 <h3>{name}</h3>
                 <p>{description}</p>
@@ -217,18 +208,20 @@ export default async function Home() {
             Learn About the Experience →
           </Link>
         </div>
-      </section>
+      </section>}
       {testimonials.length > 0 && (
-        <section className="shell hp-pad">
+        <section id="testimonials" aria-label="Client testimonials" className="shell hp-pad">
           <Heading label="Kind words">
             Beautiful stories. <em>Beautiful people.</em>
           </Heading>
-          {testimonials.map(({ id, quote, attribution }) => (
-            <figure className="hp-quote" key={id}>
-              <blockquote>{quote}</blockquote>
-              <figcaption>{attribution}</figcaption>
-            </figure>
-          ))}
+          <div className="hp-quotes">
+            {testimonials.map(({ id, quote, attribution }) => (
+              <figure className="hp-quote" key={id}>
+                <blockquote>{quote}</blockquote>
+                <figcaption>{attribution}</figcaption>
+              </figure>
+            ))}
+          </div>
         </section>
       )}
       <section className="shell hp-pad">
@@ -251,7 +244,7 @@ export default async function Home() {
       <section className="hp-paper">
         <div className="shell hp-pad">
           <Heading label="Frequently asked questions">Before your session.</Heading>
-          {[faqs[0], faqs[6], faqs[7]].map(([, q, a]) => (
+          {faqs.slice(0,3).map(([, q, a]) => (
             <details className="ed-question" key={q}>
               <summary>{q}</summary>
               <p>{a}</p>

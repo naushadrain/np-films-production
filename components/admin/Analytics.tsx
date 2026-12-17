@@ -33,7 +33,7 @@ function tally(labels: string[]) {
   labels.forEach((k) => counts.set(k, (counts.get(k) ?? 0) + 1));
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
-export function Analytics({ preview }: { preview: boolean }) {
+export function Analytics() {
   const [metric, select] = useState(metrics[0]);
   const [period, setPeriod] = useState("30");
   const [from, setFrom] = useState("2026-11-10");
@@ -169,11 +169,7 @@ export function Analytics({ preview }: { preview: boolean }) {
           <option key={m}>{m}</option>
         ))}
       </select>
-      {!preview ? (
-        <p className="cms-empty">
-          Connect a reporting source to see activity for this period.
-        </p>
-      ) : !points.length || !start || !stop ? (
+      {!points.length || !start || !stop ? (
         <p className="cms-empty">No sample activity in this range.</p>
       ) : [metrics[0], metrics[2]].includes(metric) ? (
         <>

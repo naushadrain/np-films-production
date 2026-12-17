@@ -3,12 +3,12 @@
 import { DestinationLink } from "./DestinationLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { menu } from "@/config/navigation";
+import type { menu as defaults } from "@/config/navigation";
 import { useAutoHideHeader } from "./useAutoHideHeader";
 
-interface NavigationProps { drawerBrand: ReactNode; drawerExtras: ReactNode }
+interface NavigationProps { menu: typeof defaults; drawerBrand: ReactNode; drawerExtras: ReactNode }
 
-function Links({ mobile, pathname, onChoose }: { mobile?: boolean; pathname: string; onChoose?: () => void }) {
+function Links({ menu,mobile, pathname, onChoose }: { menu:typeof defaults; mobile?: boolean; pathname: string; onChoose?: () => void }) {
   const [open, setOpen] = useState("");
   const nav = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -53,7 +53,7 @@ function Links({ mobile, pathname, onChoose }: { mobile?: boolean; pathname: str
   </nav>;
 }
 
-function NavigationControls({ drawerBrand, drawerExtras, pathname }: NavigationProps & { pathname: string }) {
+function NavigationControls({ menu,drawerBrand, drawerExtras, pathname }: NavigationProps & { pathname: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -76,7 +76,7 @@ function NavigationControls({ drawerBrand, drawerExtras, pathname }: NavigationP
   }, [opened]);
 
   return <>
-    <Links pathname={pathname}/>
+    <Links menu={menu} pathname={pathname}/>
     <button ref={opener} className="menu-toggle" aria-label="Open navigation" aria-haspopup="dialog"
       aria-expanded={opened} aria-controls={id} onClick={() => { dialog.current?.showModal(); setOpened(true); }}>
       <span className="bars" aria-hidden="true"/>
@@ -91,7 +91,7 @@ function NavigationControls({ drawerBrand, drawerExtras, pathname }: NavigationP
           <span className="bars crossed" aria-hidden="true"/>
         </button>
       </div>
-      <Links mobile pathname={pathname} onChoose={() => dialog.current?.close()}/>
+      <Links menu={menu} mobile pathname={pathname} onChoose={() => dialog.current?.close()}/>
       <div className="drawer-extras" onClick={event => { if ((event.target as Element).closest("a")) dialog.current?.close(); }}>{drawerExtras}</div>
     </dialog>
   </>;

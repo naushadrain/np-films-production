@@ -1,11 +1,11 @@
 "use server";
 /** Account and administration commands. Reauthorize each mutation and keep all secrets out of results. */
-import { randomBytes } from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { randomBytes, randomUUID } from "node:crypto";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { authDb } from "@/db/auth-client";
+import { authDb, type AuthDb } from "@/db/auth-client";
 import * as s from "@/db/schema";
 import { readAuthEnvironment } from "@/config/auth-env";
 import { requirePermission, principal } from "@/lib/auth/access";
@@ -19,6 +19,7 @@ import {
 } from "@/lib/auth/store";
 import { assignInitialRole } from "@/lib/auth/provision";
 import { sendAuthMail } from "@/lib/auth/mail";
+import { parseNewUsers } from "@/lib/auth/new-users";
 
 export type Result = { ok: boolean; message: string };
 const success = (message: string): Result => ({ ok: true, message });
@@ -203,6 +204,133 @@ export async function inviteUser(_: Result, data: FormData): Promise<Result> {
   }
 }
 
+async function lockAdminAccess(
+  tx: Parameters<Parameters<AuthDb["transaction"]>[0]>[0],
+  actor: NonNullable<Awaited<ReturnType<typeof principal>>>,
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(608193)`);
+  const [active] = await tx
+    .select({ id: s.session.id })
+    .from(s.session)
+    .innerJoin(s.user, eq(s.user.id, s.session.userId))
+    .where(
+      and(
+        eq(s.session.id, actor.sessionId),
+        eq(s.user.id, actor.user.id),
+        eq(s.user.status, "active"),
+        eq(s.user.emailVerified, true),
+        gt(s.session.expiresAt, new Date()),
+      ),
+    );
+  if (!active) throw Error("Denied");
+  return identityGrants(tx, actor.user.id);
+}
+
+export async function createUsers(data: FormData): Promise<Result> {
+  try {
+    const actor = await requirePermission("users.create");
+    if (
+      !actor.roles.includes("SUPER_ADMIN") ||
+      !actor.rights.includes("roles.manage")
+    )
+      return fail();
+    const parsed = parseNewUsers(data);
+    if (!parsed.success)
+      return { ok: false, message: parsed.error.issues[0].message };
+    await confirmPassword(data.get("password"));
+    const auth = getAuth();
+    const context = await auth.$context;
+    const accounts: {
+      id: string;
+      email: string;
+      role: (typeof parsed.data)[number]["role"];
+      hash: string;
+    }[] = [];
+    for (const { email, role, password } of parsed.data) {
+      accounts.push({
+        id: randomUUID(),
+        email,
+        role,
+        hash: await context.password.hash(password),
+      });
+    }
+    const emails = accounts.map((a) => a.email);
+    const created = await authDb().transaction(async (tx) => {
+      const live = await lockAdminAccess(tx, actor);
+      if (
+        !live.roles.includes("SUPER_ADMIN") ||
+        !live.rights.includes("roles.manage") ||
+        !live.rights.includes("users.create")
+      )
+        throw Error("Denied");
+      const existing = await tx
+        .select({ id: s.user.id })
+        .from(s.user)
+        .where(inArray(s.user.email, emails));
+      if (existing.length) return false;
+      const roles = await tx.select().from(s.role);
+      await tx.delete(s.invitation).where(inArray(s.invitation.email, emails));
+      await tx.insert(s.user).values(
+        accounts.map(({ id, email }) => ({
+          id,
+          email,
+          name: email.split("@")[0],
+          emailVerified: false,
+        })),
+      );
+      await tx.insert(s.account).values(
+        accounts.map(({ id, hash }) => ({
+          id: randomUUID(),
+          userId: id,
+          accountId: id,
+          providerId: "credential",
+          password: hash,
+          updatedAt: new Date(),
+        })),
+      );
+      await tx.insert(s.userRole).values(
+        accounts.map(({ id, role }) => {
+          const grant = roles.find((r) => r.name === role);
+          if (!grant) throw Error("Role missing");
+          return { userId: id, roleId: grant.id };
+        }),
+      );
+      await tx.insert(s.audit).values(
+        accounts.map(({ id, role }) => ({
+          actorId: actor.user.id,
+          subjectId: id,
+          event: "account.created." + role,
+        })),
+      );
+      return true;
+    });
+    if (!created)
+      return {
+        ok: false,
+        message: "An email already belongs to an account. No users were added.",
+      };
+    const deliveries = await Promise.allSettled(
+      emails.map((email) =>
+        auth.api.sendVerificationEmail({ body: { email } }),
+      ),
+    );
+    revalidatePath("/admin/dashboard");
+    const failed = emails.filter((_, i) => deliveries[i].status === "rejected");
+    const count =
+      accounts.length === 1
+        ? "1 user created."
+        : accounts.length + " users created.";
+    return success(
+      count +
+        (failed.length
+          ? " Verification email failed for " + failed.join(", ") + "."
+          : " Each user must verify their email before signing in."),
+    );
+  } catch {
+    return fail();
+  }
+}
+
 /** Serialize administrative edits; only a root may delegate grants or manage staff identities. */
 export async function manageAccess(_: Result, data: FormData): Promise<Result> {
   try {
@@ -216,21 +344,7 @@ export async function manageAccess(_: Result, data: FormData): Promise<Result> {
     await confirmPassword(data.get("password"));
     const db = authDb();
     await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(608193)`);
-      const [active] = await tx
-        .select({ id: s.session.id })
-        .from(s.session)
-        .innerJoin(s.user, eq(s.user.id, s.session.userId))
-        .where(
-          and(
-            eq(s.session.id, actor.sessionId),
-            eq(s.user.id, actor.user.id),
-            eq(s.user.status, "active"),
-            gt(s.session.expiresAt, new Date()),
-          ),
-        );
-      if (!active) throw Error("Denied");
-      const live = await identityGrants(tx, actor.user.id);
+      const live = await lockAdminAccess(tx, actor);
       if (!live.rights.includes(accountOp ? "users.update" : "roles.manage"))
         throw Error("Denied");
       const isRoot = live.roles.includes("SUPER_ADMIN");
@@ -318,7 +432,7 @@ export async function manageAccess(_: Result, data: FormData): Promise<Result> {
         subjectId: target,
       });
     });
-    revalidatePath("/admin/users");
+    revalidatePath("/admin/dashboard");
     return success("Access settings updated.");
   } catch {
     return fail();

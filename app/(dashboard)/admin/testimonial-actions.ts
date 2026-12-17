@@ -2,23 +2,15 @@
 
 import { and, eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
-import { z } from "zod";
+import { testimonialIdentity, testimonialInput } from "@/config/testimonials";
 import { authDb } from "@/db/auth-client";
 import { audit, testimonial, type Testimonial } from "@/db/schema";
 import { requirePermission } from "@/lib/auth/access";
 import { TESTIMONIALS_TAG } from "@/lib/testimonials";
 
-const identity = z.object({ id: z.uuid(), revision: z.int().nonnegative() });
-const fields = identity.extend({
-  attribution: z.string().trim().min(1, "Enter the client attribution.").max(120),
-  quote: z.string().trim().min(1, "Enter the client’s quote.").max(2000),
-  position: z.int().min(0).max(9999),
-  published: z.boolean(),
-});
-
 export async function saveTestimonial(input: Testimonial) {
   const actor = await requirePermission("cms.manage");
-  const parsed = fields.safeParse(input);
+  const parsed = testimonialInput.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { id, revision, ...values } = parsed.data;
   const saved = await authDb().transaction(async tx => {
@@ -37,7 +29,7 @@ export async function saveTestimonial(input: Testimonial) {
 
 export async function deleteTestimonial(id: string, revision: number) {
   const actor = await requirePermission("cms.manage");
-  if (!identity.safeParse({ id, revision }).success) return { ok: false, message: "Invalid testimonial." };
+  if (!testimonialIdentity.safeParse({ id, revision }).success || revision === 0) return { ok: false, message: "Invalid testimonial." };
   const removed = await authDb().transaction(async tx => {
     const rows = await tx.delete(testimonial).where(and(eq(testimonial.id, id), eq(testimonial.revision, revision)))
       .returning({ id: testimonial.id });

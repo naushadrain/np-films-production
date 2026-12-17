@@ -1,17 +1,20 @@
+import {useLibrary} from "./Library";
 import Image from "next/image";
 import Link from "next/link";
-import { films } from "@/config/editorial";
+
 import type { PortfolioProject } from "@/config/portfolio";
 import { bookings, examples } from "./Sample";
 import { Icon, type IconName } from "./Icons";
 import type { RequestSummary } from "@/lib/client-requests";
 export function Stats({
+  galleries,films,
   preview,
   sections,
   requests,
   navigate,
   projects,
 }: {
+  galleries:number;films:number;
   projects: PortfolioProject[];
   preview: boolean;
   sections: string[];
@@ -30,7 +33,7 @@ export function Stats({
     ],
     [
       "Photo galleries",
-      published,
+      galleries,
       "camera",
       "Public catalog",
       "Photography Gallery",
@@ -38,7 +41,7 @@ export function Stats({
     ],
     [
       "Cinematic films",
-      films.length,
+      films,
       "film",
       "Public catalog",
       "Cinematic Films",
@@ -89,26 +92,25 @@ export function Stats({
     <div className="stats">
       {tiles.map(([title, value, icon, hint, dest, state], i) => {
         const operational = ["Bookings", "Client Inquiries", "Contact Messages"].includes(dest);
-        if (operational && !sections.includes(dest)) return null;
-        const unavailable = dest === "Analytics" && !preview;
+        if (!sections.includes(dest)||(!preview&&dest==="Analytics")) return null;
+
         return (
           <div className="stat" key={title}>
             <div className="stat-top">
               <Icon name={icon} />
               <span>{title}</span>
             </div>
-            <strong>{unavailable ? "—" : value.toLocaleString("en-US")}</strong>
+            <strong>{value.toLocaleString("en-US")}</strong>
             <div className="stat-foot">
-              <i className={unavailable ? "off" : ""} />
-              {unavailable ? "Source unconnected" : operational && !preview ? "Studio requests" : hint}
+              <i />
+              {operational && !preview ? "Studio requests" : hint}
             </div>
-            {operational && (
+
                 <button
                   className="stat-overlay"
                   aria-label={"Open " + title}
                   onClick={() => navigate(dest)}
                 />
-              )}
             <span className="sr-only">
               {operational && !preview ? "Live" : state}
               {i < 3 ? ". Historical comparison unavailable." : ""}
@@ -155,6 +157,7 @@ export function Portfolio({
   full?: boolean;
   edit?: (title: string, story: string) => void;
 }) {
+  const {resolve}=useLibrary();
   return (
     <section className="cms-panel">
       <div className="panel-heading">
@@ -169,7 +172,7 @@ export function Portfolio({
           <article key={s.slug}>
             <Link href={"/portfolio/" + s.slug}>
               <Image
-                src={s.images[0].url}
+                src={resolve(s.images[0].url)}
                 width={410}
                 height={230}
                 alt={s.title}

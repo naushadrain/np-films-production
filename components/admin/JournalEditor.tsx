@@ -5,20 +5,20 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { deleteStory, saveStory } from "@/app/(dashboard)/admin/journal-actions";
 import { frames } from "@/components/home/Photo";
-import { services } from "@/config/editorial";
+import type {Item} from "@/config/content";
 import type { Story } from "@/db/schema";
 import type { Draft } from "@/lib/admin-model";
 
-function newStory(legacy?: Draft): Story {
+function newStory(services:Item<"service">[],legacy?: Draft): Story {
   return {
     title: legacy?.title ?? "", slug: "", category: "", intro: "",
-    frame: "portrait", service: services[0].slug, date: new Date().toISOString().slice(0, 10),
+    frame: "portrait", service: services[0]?.slug??"", date: new Date().toISOString().slice(0, 10),
     sections: [["", legacy?.body ?? ""]], published: false,
   };
 }
 
-export function JournalEditor({ stories, create, legacy }: { stories: Story[]; create: boolean; legacy: Draft[] }) {
-  const [draft, setDraft] = useState<Story | null>(() => create ? newStory() : null);
+export function JournalEditor({ stories, create, legacy,services,onPreview }: {services:Item<"service">[];onPreview?:(stories:Story[])=>void; stories: Story[]; create: boolean; legacy: Draft[] }) {
+  const [draft, setDraft] = useState<Story | null>(() => create ? newStory(services) : null);
   const [creating, setCreating] = useState(create);
   const { feedback, setMessage: setNotice, setSuccess } = useFeedback();
   const [pending, start] = useTransition();
@@ -47,12 +47,16 @@ export function JournalEditor({ stories, create, legacy }: { stories: Story[]; c
     <section className="cms-panel">
       <div className="panel-heading">
         <h2>{draft ? (creating ? "New story" : "Edit story") : "Journal stories"}</h2>
-        {!draft && <button className="primary" disabled={pending} onClick={() => open(newStory(), true)}>Add story</button>}
+        {!draft && <button className="primary" disabled={pending} onClick={() => open(newStory(services), true)}>Add story</button>}
       </div>
       <FeedbackMessage feedback={feedback} />
       {draft ? (
         <form className="about-form" onSubmit={event => {
           event.preventDefault();
+          if(onPreview){
+            if(creating&&stories.some(s=>s.slug===draft.slug))return setNotice("Choose another story address.");
+            onPreview([draft,...stories.filter(s=>s.slug!==draft.slug)]);setDraft(null);setSuccess("Story saved in preview.");return
+          }
           submit(() => saveStory(draft, creating), "Story saved.");
         }}>
           <fieldset className="slide-fields" disabled={pending}>
@@ -64,7 +68,7 @@ export function JournalEditor({ stories, create, legacy }: { stories: Story[]; c
               {Object.entries(frames).map(([key, description]) => <option key={key} value={key}>{description}</option>)}
             </select></label>
             <label>Related service<select value={draft.service} onChange={e => setDraft({...draft, service: e.target.value})}>
-              {services.map(service => <option key={service.slug} value={service.slug}>{service.name}</option>)}
+              <option value="">All services</option>{services.map(service => <option key={service.slug} value={service.slug}>{service.title}</option>)}
             </select></label>
             <label className="wide">Introduction<textarea required maxLength={500} value={draft.intro} onChange={e => setDraft({...draft, intro: e.target.value})} /></label>
             {draft.sections.map(([heading, body], i) => (
@@ -88,17 +92,19 @@ export function JournalEditor({ stories, create, legacy }: { stories: Story[]; c
           {stories.map(story => (
             <div className="draft-row" key={story.slug}>
               <div><b>{story.title}</b><small>{story.published ? "Published" : "Draft"} · {story.date}</small></div>
-              {story.published && <Link href={"/journal/" + story.slug}>View</Link>}
+              {!onPreview&&story.published && <Link href={"/journal/" + story.slug}>View</Link>}
               <button disabled={pending} onClick={() => open(story, false)}>Edit</button>
               <button disabled={pending} onClick={() => {
-                if (window.confirm("Delete this story?")) submit(() => deleteStory(story.slug), "Story deleted.");
+                if(!window.confirm("Delete this story?"))return;
+                if(onPreview){onPreview(stories.filter(s=>s.slug!==story.slug));return;}
+                submit(() => deleteStory(story.slug), "Story deleted.");
               }}>Delete</button>
             </div>
           ))}
           {legacy.length > 0 && <h3>Earlier studio drafts</h3>}
           {legacy.map(item => <div className="draft-row" key={item.id}>
             <div><b>{item.title}</b><small>{item.archived ? "Archived" : "Draft"}</small></div>
-            <button disabled={pending} onClick={() => open(newStory(item), true)}>Copy into new story</button>
+            <button disabled={pending} onClick={() => open(newStory(services,item), true)}>Copy into new story</button>
           </div>)}
         </>
       )}

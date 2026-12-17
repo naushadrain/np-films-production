@@ -1,5 +1,5 @@
 /**
- * Image uploads stored in the Wasabi bucket under <folder>/<file> and served by this site at
+ * Public media uploads stored in the Wasabi bucket under <folder>/<file> and served by this site at
  * /media/<folder>/<file> (app/media/[folder]/[file]/route.ts). The bucket stays private.
  */
 import "server-only";
@@ -10,6 +10,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { imageTypes,videoTypes,imageLimit,videoLimit } from "@/config/media";
 import { z } from "zod";
 import type { Permission } from "@/lib/auth/policy";
 
@@ -18,12 +19,13 @@ export const uploadFolders = {
   "home-slides": "cms.manage",
   about: "cms.manage",
   portfolio: "cms.manage",
+  gallery:"galleries.manage",
+  editorial:"cms.manage",
+  library:"media.manage",
 } as const satisfies Record<string, Permission>;
 export type UploadFolder = keyof typeof uploadFolders;
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
-const types = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", avif: "image/avif" } as const;
+const types={...imageTypes,...videoTypes};
 type Extension = keyof typeof types;
 
 const storage = (() => {
@@ -56,12 +58,14 @@ const storage = (() => {
 })();
 
 /** Identify the format from the file's bytes, never from its name or the browser's claim. */
-function sniff(bytes: Uint8Array): Extension | null {
+export function sniff(bytes: Uint8Array): Extension | null {
   const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
   if (bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "png";
   if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
   if (ascii(4, 8) === "ftyp" && ["avif", "avis"].includes(ascii(8, 12))) return "avif";
+  if (ascii(4,8)==="ftyp" && ["isom","iso2","iso4","iso5","iso6","mp41","mp42","avc1","M4V ","dash"].includes(ascii(8,12))) return "mp4";
+  if (ascii(0,4)==="\x1a\x45\xdf\xa3" && ascii(4,128).includes("webm")) return "webm";
   return null;
 }
 
@@ -69,19 +73,20 @@ export function isUploadFolder(value: unknown): value is UploadFolder {
   return typeof value === "string" && Object.hasOwn(uploadFolders, value);
 }
 
-/** File names saveImage produces. */
-const fileName = /^[a-f0-9-]{36}\.(jpg|png|webp|avif)$/;
+/** File names saveMedia produces. */
+const fileName = /^[a-f0-9-]{36}\.(jpg|png|webp|avif|mp4|webm)$/;
 
-/** Matches only URLs produced by saveImage. */
-export const uploadedUrl = /^\/media\/([a-z-]+)\/([a-f0-9-]{36}\.(?:jpg|png|webp|avif))$/;
+/** Matches only URLs produced by saveMedia. */
+export const uploadedUrl = /^\/media\/([a-z-]+)\/([a-f0-9-]{36}\.(?:jpg|png|webp|avif|mp4|webm))$/;
 
-/** Upload an image to Wasabi and return the public URL this site serves it at. */
-export async function saveImage(folder: UploadFolder, file: File | Blob) {
-  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES)
-    throw new UploadError("Choose an image up to 10 MB.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const ext = sniff(bytes);
-  if (!ext) throw new UploadError("Use a JPEG, PNG, WebP or AVIF image.");
+/** Only the editorial and library folders accept video. */
+export async function saveMedia(folder:UploadFolder,file:File) {
+  const videos=folder==="editorial"||folder==="library";
+  if (!file.size||file.size>(videos?videoLimit:imageLimit))throw new UploadError("Empty file or file too large.");
+  const ext=sniff(new Uint8Array(await file.slice(0,128).arrayBuffer()));
+  if (!ext || (!videos && ext in videoTypes)) throw new UploadError("Unsupported media format.");
+  if (!(ext in videoTypes)&&file.size>imageLimit)throw new UploadError("Choose an image up to 10 MB.");
+  const bytes=new Uint8Array(await file.arrayBuffer());
   const name = `${randomUUID()}.${ext}`;
   const { client, bucket } = storage();
   await client.send(
@@ -94,36 +99,45 @@ export async function saveImage(folder: UploadFolder, file: File | Blob) {
       CacheControl: "public, max-age=31536000, immutable",
     }),
   );
-  return `/media/${folder}/${name}`;
+  return {url:`/media/${folder}/${name}`,kind:types[ext]};
 }
 
-/** Fetch a stored image for the /media route, or null if the path is not one saveImage could produce. */
-export async function readImage(folder: string, name: string) {
+/** Fetch a stored image for the /media route, or null if the path is not one saveMedia could produce. */
+export async function readMedia(folder: string, name: string,range?:string) {
   const match = fileName.exec(name);
   if (!isUploadFolder(folder) || !match) return null;
   const { client, bucket } = storage();
   try {
-    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${folder}/${name}` }));
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: `${folder}/${name}`,Range:range }));
     if (!object.Body) return null;
-    return { body: object.Body.transformToWebStream(), type: types[match[1] as Extension], size: object.ContentLength };
+    return { body: object.Body.transformToWebStream(), type: types[match[1] as Extension], size: object.ContentLength,range:object.ContentRange };
   } catch (error) {
     if (error instanceof Error && (error.name === "NoSuchKey" || error.name === "NotFound")) return null;
     throw error;
   }
 }
 
-/** An image a page may reference: an upload from saveImage, or an image bundled in public/home/. */
+/** An image a page may reference: an upload from saveMedia, or an image bundled in public/home/. */
 export const storedImage = z
   .string()
   .refine(
-    (url) => uploadedUrl.test(url) || /^\/home\/[\w.-]+\.(?:jpe?g|png|webp|avif)$/.test(url),
+    (url) => (uploadedUrl.test(url)&&!url.match(/\.(mp4|webm)$/)) || /^\/home\/[\w.-]+\.(?:jpe?g|png|webp|avif)$/.test(url),
     "Upload an image.",
   );
 
-/** Delete a file saveImage created. Anything else (e.g. bundled /home/ images) is left alone. */
-export async function removeUpload(url: string) {
+/** Explicit library deletion must surface storage errors to the transaction. */
+export async function deleteLibraryFile(url: string) {
+  const match = uploadedUrl.exec(url);
+  if (!match || !["library", "editorial", "gallery"].includes(match[1])) throw new Error("Invalid library path");
+  const { client, bucket } = storage();
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: match[1] + "/" + match[2] }));
+}
+
+/** Delete a file saveMedia created. Anything else (e.g. bundled /home/ images) is left alone. */
+export async function removeUpload(url: string, rollback=false) {
   const match = uploadedUrl.exec(url);
   if (!match || !isUploadFolder(match[1])) return;
+  if (!rollback && ["library","editorial","gallery"].includes(match[1]))return;
   const { client, bucket } = storage();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: `${match[1]}/${match[2]}` })).catch(() => {});
 }

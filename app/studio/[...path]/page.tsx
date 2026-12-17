@@ -1,18 +1,20 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { ContactDetails } from "@/components/editorial/ContactDetails";
 import { pages, type PageInfo } from "@/config/pages";
 import type { WebsiteSettings } from "@/config/website-settings";
 import { publicSettings } from "@/lib/website-settings";
 import { metadataFor, origin } from "@/config/seo";
 import type { Story } from "@/db/schema";
 import { publishedStories } from "@/lib/journal";
-import { categories, films, services, studioFaqs } from "@/config/editorial";
+import {publicEntries,inquiryOptions,pageSeo,questions} from "@/lib/content";
+import {listed,type Entry} from "@/config/content";
+import { categories } from "@/config/editorial";
 import type { PortfolioProject } from "@/config/portfolio";
 import { publishedProjects } from "@/lib/portfolio";
 import { Photo } from "@/components/home/Photo";
-import { Contacts, SocialLinks } from "@/components/layout/Brand";
 import {
+  GalleryList,
   Portfolio,
   Project,
   FilmDetail,
@@ -22,7 +24,7 @@ import {
 } from "@/components/editorial/Collections";
 import { Film } from "@/components/home/Showcase";
 import { About, Experience, Packages, Article, Policy } from "@/components/editorial/StudioPages";
-import { Questions, JournalList } from "@/components/editorial/Interactive";
+import { Questions, JournalList, Gallery } from "@/components/editorial/Interactive";
 import { InquiryForm } from "@/components/editorial/InquiryForm";
 import { inquirySettings } from "@/lib/inquiries";
 import Image from "next/image";
@@ -37,6 +39,14 @@ async function lookup(params: Props["params"]): Promise<PageInfo> {
   const path = "/" + segments.join("/");
   const info = pages.find((p) => p.path === path);
   const [area, slug] = segments;
+  if(segments.length===2&&slug&&["services","films","gallery"].includes(area)&&path!=="/films/wedding-films"){
+    const kind=area==="films"?"film":area==="services"?"service":"gallery";
+    const item=listed(await publicEntries(),kind).find(d=>d.slug===slug);
+    if(!item)notFound();
+    if(item.kind==="service")return {path,title:item.heading,label:item.title,description:item.intro,image:item.image,frame:"camera"};
+    if(item.kind==="film")return {path,title:item.title,label:"Cinematic films",description:item.story,image:item.poster,frame:"vows"};
+    return {path,title:item.title,label:"Photography gallery",description:item.description,image:item.images[0].url,frame:"camera"};
+  }
   if (area === "journal" && slug && segments.length === 2) {
     const story = (await publishedStories()).find((item) => item.slug === slug);
     if (!story) notFound();
@@ -60,18 +70,20 @@ async function lookup(params: Props["params"]): Promise<PageInfo> {
   return info ?? notFound();
 }
 export async function generateMetadata({ params }: Props) {
-  const [info, settings] = await Promise.all([lookup(params), publicSettings()]);
-  if (info.path !== "/about") return metadataFor(info, settings.name);
-  const about = await aboutContent();
-  return metadataFor({ ...info, title: about.heroTitle, description: about.heroDescription }, settings.name);
+  const [info, settings,entries] = await Promise.all([lookup(params), publicSettings(),publicEntries()]);
+  const about=info.path==="/about"?await aboutContent():undefined;
+  const base=about?{...info,title:about.heroTitle,description:about.heroDescription,image:about.heroImageUrl}:info;
+  return metadataFor(pageSeo(base,entries),settings.name);
 }
 function Content({
+  entries,
   parts,
   settings,
   articles,
   about,
   projects,
 }: {
+  entries:Entry[];
   parts: string[];
   settings: WebsiteSettings;
   articles: Story[];
@@ -79,53 +91,47 @@ function Content({
   projects: PortfolioProject[];
 }) {
   const [area, slug] = parts;
+  const services=listed(entries,"service");
+  const films=listed(entries,"film");
+  const cinema=services.find(s=>s.slug==="wedding-cinematography");
+  const galleries=listed(entries,"gallery");
   switch (area) {
+    case "gallery":return slug?<Gallery images={galleries.find(g=>g.slug===slug)!.images}/>:<GalleryList galleries={galleries}/>;
     case "services":
       return slug ? (
         <ServiceDetail service={services.find((s) => s.slug === slug)!} projects={projects} />
       ) : (
-        <ServiceList />
+        <ServiceList services={services} />
       );
     case "portfolio":
       return !slug || categories.includes(slug) ? (
         <Portfolio category={slug} projects={projects} />
       ) : (
-        <Project project={projects.find((p) => p.slug === slug)!} projects={projects} />
+        <Project services={services} project={projects.find((p) => p.slug === slug)!} projects={projects} />
       );
     case "films":
       return !slug || slug === "wedding-films" ? (
-        <FilmList />
+        <FilmList films={films} cinema={cinema} />
       ) : (
-        <FilmDetail film={films.find((f) => f.slug === slug)!} projects={projects} />
+        <FilmDetail films={films} cinema={cinema} film={films.find((f) => f.slug === slug)!} projects={projects} />
       );
     case "experience":
-      return <Experience />;
+      return <Experience steps={listed(entries,"step")} />;
     case "about":
       return <About content={about!} projects={projects} />;
     case "packages":
-      return <Packages />;
+      return <Packages packages={listed(entries,"package")}/>;
     case "faq":
-      return <Questions faqs={studioFaqs(settings.name, settings.location)} />;
+      return <Questions faqs={questions(entries,settings.name,settings.location)} />;
     case "journal":
-      return slug ? <Article studioName={settings.name} article={articles.find((a) => a.slug === slug)!} articles={articles} /> : <JournalList articles={articles} />;
+      return slug ? <Article hasService={services.some(s=>s.slug===articles.find(a=>a.slug===slug)?.service)} studioName={settings.name} article={articles.find((a) => a.slug === slug)!} articles={articles} /> : <JournalList articles={articles} />;
     case "contact":
     case "booking":
       return (
         <>
-          {area === "contact" && (
-            <aside className="ed-copy">
-              <h2>{settings.location}</h2>
-              <p>
-                Share a date, a place, or an idea. For a service consultation, you can also{" "}
-                <Link href="/booking">plan your booking request</Link>.
-              </p>
-              <Contacts settings={settings} />
-              <SocialLinks />
-              {settings.businessHours && <p>{settings.businessHours}</p>}
-            </aside>
-          )}
+          {area === "contact" && <ContactDetails settings={settings} />}
           <Suspense fallback={<p>Loading request form…</p>}>
-            <InquiryForm key={area} kind={area} {...inquirySettings()} />
+            <InquiryForm options={inquiryOptions(entries)} key={area} kind={area} {...inquirySettings()} />
           </Suspense>
         </>
       );
@@ -142,7 +148,8 @@ export default function Page({ params }: Props) {
 }
 
 async function StudioPage({ params }: Props) {
-  const info = await lookup(params);
+  const [info,entries]=await Promise.all([lookup(params),publicEntries()]);
+  const films=listed(entries,"film");
   const parts = info.path.slice(1).split("/");
   const isService = parts[0] === "services" && !!parts[1];
   const motionHero = info.path === "/films" || info.path === "/services/wedding-cinematography";
@@ -182,11 +189,11 @@ async function StudioPage({ params }: Props) {
           <small>{header.label}</small>
           <h1>{header.title}</h1>
           <p>{header.description}</p>
-          {motionHero && <Film {...films[0]} description={films[0].story} hero />}
+          {motionHero && films[0] && <Film {...films[0]} hero />}
         </div>
       </header>
-      <div className="shell ed-body">
-        <Content settings={settings} articles={articles} parts={parts} about={about} projects={projects} />
+      <div className={parts[0] === "contact" ? "shell ed-body contact-layout" : "shell ed-body"}>
+        <Content entries={entries} settings={settings} articles={articles} parts={parts} about={about} projects={projects} />
       </div>
     </article>
   );

@@ -41,6 +41,7 @@ export function workspaceSections(rights: readonly string[]) {
     "Activity Logs": "audit_logs.read",
     "Website Settings": "settings.manage",
     Bookings: "bookings.manage",
+    Invoices: "invoices.manage",
     "Media Library": "media.manage",
     "Photography Gallery": "galleries.manage",
   };
