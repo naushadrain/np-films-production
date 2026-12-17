@@ -47,6 +47,14 @@ Apply migration `0005_client_requests` with `npm run db:migrate` before serving 
 
 The forms use `SITE_URL` or the configured `BETTER_AUTH_URL` for same-origin checks. Deployed forms require both Turnstile keys and HTTPS. Local development on a loopback origin also supports database-only submissions when both keys are absent. Configure all three inquiry email settings (`RESEND_API_KEY`, `INQUIRY_FROM`, `STUDIO_INBOX`) to enable the studio notification and customer acknowledgment.
 
+### Fly.io deployment
+
+The Dockerfile builds a standalone Next.js server on Node 24 and listens on port 8080. The build context excludes local credentials and SQLite files. The Fly configuration targets `iad` and mounts `invoice_data` at `/data`. Keep a single writer for SQLite and back up the volume separately from PostgreSQL. A new volume starts with an empty invoice ledger.
+
+Keep `SITE_URL` in both the build arguments and runtime environment aligned with `BETTER_AUTH_URL` in `fly.toml`. Provide the public `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as a build argument for the deployed hostname. Store `TURNSTILE_SECRET` and other private settings in Fly secrets. Include `DATABASE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and the Wasabi settings. Keep local seed credentials and the direct migration URL off the Machine.
+
+For an existing Fly app with these settings, run `flyctl config validate --strict` and `flyctl deploy --ha=false`. Check `flyctl status` and `flyctl checks list`. The `/api/health` endpoint checks server liveness only. Verify database content, media, sign-in and form submissions separately. The initial build uses fallback content until the site refreshes its public cache at runtime.
+
 ### Verification and launch
 
 #### Studio administration
