@@ -1,4 +1,4 @@
-# fly.toml app configuration file generated for np-films-production on 2026-12-17T06:41:40Z
+# fly.toml app configuration file generated for np-films-production on 2026-12-17T06:51:27Z
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
@@ -9,15 +9,15 @@ primary_region = 'iad'
 [build]
   dockerfile = 'Dockerfile'
 
-[build.args]
-  SITE_URL = 'https://np-films-production.fly.dev'
+  [build.args]
+    SITE_URL = 'https://np-films-production.fly.dev'
 
 [env]
-  SITE_URL = 'https://np-films-production.fly.dev'
-  BETTER_AUTH_URL = 'https://np-films-production.fly.dev'
   AUTH_TRUSTED_IP_HEADER = 'fly-client-ip'
+  BETTER_AUTH_URL = 'https://np-films-production.fly.dev'
   INVOICE_DB_PATH = '/data/invoices.sqlite'
   PORT = '8080'
+  SITE_URL = 'https://np-films-production.fly.dev'
 
 [[mounts]]
   source = 'invoice_data'
@@ -33,9 +33,9 @@ primary_region = 'iad'
   processes = ['app']
 
   [[http_service.checks]]
-    grace_period = '30s'
     interval = '30s'
     timeout = '5s'
+    grace_period = '30s'
     method = 'GET'
     path = '/api/health'
 
