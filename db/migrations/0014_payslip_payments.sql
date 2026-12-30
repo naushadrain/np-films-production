@@ -1,0 +1,1 @@
+ALTER TABLE "payslip" ADD COLUMN "payments" jsonb DEFAULT '[]'::jsonb NOT NULL;

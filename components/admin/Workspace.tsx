@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
@@ -44,6 +44,9 @@ import DashboardLoading from "@/app/(dashboard)/admin/dashboard/loading";
 const InvoiceManager = dynamic(() => import("./invoices/Manager"), {
   loading: InvoiceSkeleton,
 });
+const PayslipManager = dynamic(() => import("./payslips/Manager"), {
+  loading: () => <p role="status">Loading payslips…</p>,
+});
 
 const actions = [
   ["Add portfolio project", "Portfolio"],
@@ -60,7 +63,6 @@ type Props = {
   preview?: boolean;
   role: string;
   sections?: string[];
-  directory?: React.ReactNode;
   securityEvents?: React.ReactNode;
   email: string;
   initial?: Draft[];
@@ -88,7 +90,6 @@ export function Workspace({
   preview = false,
   role,
   sections,
-  directory,
   securityEvents,
   email,
   initial = [],
@@ -127,7 +128,11 @@ export function Workspace({
     setSlidePage(page);
     window.scrollTo({ top: 0 });
   }
-  function canLeaveInvoices() {
+  // The open section, readable by the hash listener without resubscribing.
+  const openSection = useRef("");
+  useEffect(() => { openSection.current = section; }, [section]);
+  /** Editors with unsaved work cancel this event. */
+  function canLeaveSection() {
     return window.dispatchEvent(new Event("studio:leave-section", { cancelable: true }));
   }
   const router = useRouter();
@@ -154,8 +159,8 @@ export function Workspace({
   useEffect(() => {
     const sync = () => {
       const key = location.hash.slice(1);
-      if (key !== "invoices" && !canLeaveInvoices()) {
-        window.history.replaceState(null, "", "#invoices");
+      if (key !== slug(openSection.current) && !canLeaveSection()) {
+        window.history.replaceState(null, "", "#" + slug(openSection.current));
         return;
       }
       setQuickCreate("");setJournalCreate(0);setTestimonialCreate(0);
@@ -184,7 +189,7 @@ export function Workspace({
     };
   }, [options, preview]);
   function navigate(s: string) {
-    if (s !== "Invoices" && !canLeaveInvoices()) return false;
+    if (s !== section && !canLeaveSection()) return false;
     const hash = "#" + slug(s);
     if (location.hash !== hash) window.history.pushState(null, "", hash);
     setSlidePage("");
@@ -269,6 +274,8 @@ export function Workspace({
     if (section === "Analytics") return analytics();
     if (!preview && section === "Invoices" && options.includes(section))
       return <InvoiceManager />;
+    if (!preview && section === "Payslips" && options.includes(section))
+      return <PayslipManager />;
     const clientSection = clientSections.find(name => name === section);
     if (!preview && clientSection) return <ClientDesk key={section} section={clientSection} requests={requests} />;
     if (section === "Client Inquiries") return <Inquiries preview={preview} />;
@@ -347,28 +354,6 @@ export function Workspace({
           ) : (
             <p className="cms-empty">Studio changes will appear here.</p>
           )}
-        </section>
-      );
-    if (section === "Users & Roles" && !preview) return directory;
-    if (section === "Users & Roles")
-      return (
-        <section className="cms-panel">
-          <h2>Workspace permissions</h2>
-          {roles.map((r) => (
-            <div key={r} className="record">
-              <b>{r}</b>
-              <p>
-                {groups
-                  .filter(([, ...items]) => items.some((s) => allowed(r, s)))
-                  .map((g) => g[0])
-                  .join(" · ")}
-              </p>
-            </div>
-          ))}
-          <p className="cms-note">
-            Administrator accounts are provisioned through the server
-            configuration.
-          </p>
         </section>
       );
     if (preview && (section === "Clients" || section === "Contact Messages"))

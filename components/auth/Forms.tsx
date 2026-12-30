@@ -181,6 +181,7 @@ export function LoginFields({ google }: { google: boolean }) {
       )}
       <div className="auth-links">
         <Link href="/admin/forgot-password">Forgot password?</Link>
+        <Link href="/admin/resend-verification">Resend verification email</Link>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { authDb } from "@/db/auth-client";
 import { withinLimit } from "@/lib/auth/store";
 import { principal } from "@/lib/auth/access";
 import { z } from "zod";
-const email = z.email().max(254).toLowerCase(),
+const email = z.string().trim().toLowerCase().pipe(z.email().max(254)),
   password = z.string().min(1).max(128);
 const mailbox = z.object({ email });
 const inputs: Record<string, z.ZodType<Record<string, unknown>>> = {
@@ -26,6 +26,23 @@ const inputs: Record<string, z.ZodType<Record<string, unknown>>> = {
 };
 const reply = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "cache-control": "no-store" } });
+
+// Only expose known recovery steps. Never forward provider messages or account data.
+function authError(path: string, status: number, code: unknown) {
+  if (status === 429) return "Too many attempts. Try again later.";
+  if (status >= 500 || code === "FAILED_TO_CREATE_SESSION")
+    return "Authentication is temporarily unavailable. Try again later.";
+  if (path === "sign-in/email") {
+    if (status === 401 && code === "INVALID_EMAIL_OR_PASSWORD")
+      return "Incorrect email or password. Try again or reset your password.";
+    if (status === 403 && code === "EMAIL_NOT_VERIFIED")
+      return "Verify your email before signing in. Check your inbox or resend the verification email.";
+    if (status === 403)
+      return "We couldn’t sign you in. Contact your studio administrator.";
+  }
+  return "Unable to complete this request. Check your details and try again.";
+}
+
 export async function GET(request: Request) {
   if (new URL(request.url).pathname !== "/api/auth/callback/google")
     return reply({}, 404);
@@ -70,7 +87,7 @@ export async function POST(request: Request) {
       !(await withinLimit(
         authDb(),
         env.BETTER_AUTH_SECRET,
-        "login:" + body.email.trim().toLowerCase(),
+        "login:" + body.email,
         12,
         300000,
       ))
@@ -113,14 +130,8 @@ export async function POST(request: Request) {
       return reply({});
     }
     const safe: Record<string, unknown> = {};
-    if (!result.ok)
-      safe.error =
-        result.status === 429
-          ? "Too many attempts. Try again later."
-          : "Unable to complete this request. Check your details and try again.";
-    else {
-      if (path === "sign-in/social") safe.url = data.url;
-    }
+    if (!result.ok) safe.error = authError(path, result.status, data?.code);
+    else if (path === "sign-in/social") safe.url = data.url;
     const response = reply(safe, result.status);
     for (const cookie of result.headers.getSetCookie())
       response.headers.append("set-cookie", cookie);

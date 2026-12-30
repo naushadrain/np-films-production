@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   permissions,
   grants,
-  canManageTarget,
   workspaceSections,
 } from "../../lib/auth/policy";
 import { readAuthEnvironment } from "../../config/auth-env";
@@ -26,13 +25,10 @@ describe("studio access boundaries", () => {
     expect(s).toContain("Portfolio");
     expect(s).not.toContain("Website Settings");
   });
-  it("reserves policy administration for root", () => {
+  it("gives the administrator every section and offers no user management", () => {
     expect(grants.SUPER_ADMIN).toEqual(permissions);
-    expect(grants.ADMIN).not.toContain("roles.manage");
-  });
-  it("blocks self modification and changes to another root", () => {
-    expect(canManageTarget("a", "a", [])).toBe(false);
-    expect(canManageTarget("a", "b", ["SUPER_ADMIN"])).toBe(false);
+    expect(workspaceSections(permissions)).toContain("Website Settings");
+    expect(workspaceSections(permissions)).not.toContain("Users & Roles");
   });
   it("denies an unauthenticated dashboard principal and privileged operation", async () => {
     expect(await principal()).toBeNull();

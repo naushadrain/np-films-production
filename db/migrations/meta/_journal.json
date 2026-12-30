@@ -78,6 +78,34 @@
       "when": 1797399032113,
       "tag": "0010_social_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798622623525,
+      "tag": "0011_payslips",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798623115148,
+      "tag": "0012_payslip_user",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798623640839,
+      "tag": "0013_remove_user_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798623700696,
+      "tag": "0014_payslip_payments",
+      "breakpoints": true
     }
   ]
 }

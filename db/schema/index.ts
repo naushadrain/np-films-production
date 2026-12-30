@@ -15,3 +15,4 @@ export * from "./social-links";
 export * from "./website-settings";
 export * from "./testimonials";
 export * from "./content";
+export * from "./payslips";

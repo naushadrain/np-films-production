@@ -63,12 +63,6 @@ export const audit = pgTable(
   },
   (t) => [index("cms_event_date").on(t.createdAt)],
 );
-export const invitation = pgTable("cms_invitation", {
-  id: id(),
-  email: text("email").notNull().unique(),
-  digest: text("digest").notNull().unique(),
-  expiresAt: at("expires_at").notNull(),
-});
 export const emailProof = pgTable(
   "cms_email_proof",
   {

@@ -13,6 +13,7 @@ import {
 import { imageTypes,videoTypes,imageLimit,videoLimit } from "@/config/media";
 import { z } from "zod";
 import type { Permission } from "@/lib/auth/policy";
+import { attachmentTypes, type Attachment } from "@/lib/payslips/model";
 
 /** Upload folders and the grant needed to write to each. Add a folder here before using it. */
 export const uploadFolders = {
@@ -143,3 +144,35 @@ export async function removeUpload(url: string, rollback=false) {
 }
 
 export class UploadError extends Error {}
+
+/**
+ * Payslip attachments share the bucket, but "payslips" is deliberately not an upload folder:
+ * /media serves those to everyone. These are read only through the authorized payslip route.
+ */
+export async function savePayslipFile(bytes: Uint8Array, name: string): Promise<Attachment> {
+  const found = String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-" ? "pdf" : sniff(bytes);
+  if (!found || !Object.hasOwn(attachmentTypes, found))
+    throw new UploadError("Attach a PDF, JPG, PNG or WebP file.");
+  const type = attachmentTypes[found as keyof typeof attachmentTypes];
+  const key = `payslips/${randomUUID()}.${found}`;
+  const { client, bucket } = storage();
+  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: type }));
+  return { key, name, type };
+}
+
+export async function readPayslipFile(key: string) {
+  const { client, bucket } = storage();
+  const { Body } = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!Body) throw new Error("Empty storage response");
+  return Body.transformToWebStream();
+}
+
+/** The payslip row is already updated, so a storage failure is logged instead of reported as a failed save. */
+export async function removePayslipFile(key: string) {
+  try {
+    const { client, bucket } = storage();
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  } catch {
+    console.error("payslip.file.cleanup_failed", key);
+  }
+}

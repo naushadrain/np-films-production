@@ -18,7 +18,7 @@ import { allSlides } from "@/lib/home-slides";
 import { allProjects, publishedProjects } from "@/lib/portfolio";
 import { aboutFallback, studioAbout } from "@/lib/about-page";
 import { Workspace } from "@/components/admin/Workspace";
-import { Directory, SecurityEvents } from "../users/Directory";
+import { SecurityEvents } from "./SecurityEvents";
 import Loading from "./loading";
 import { SessionRenewal } from "@/components/auth/SessionRenewal";
 
@@ -63,8 +63,7 @@ async function ProtectedWorkspace() {
     <>
       <SessionRenewal />
       <Workspace
-        directory={sections.includes("Users & Roles") && <Directory actor={user} />}
-        securityEvents={sections.includes("Activity Logs") && <SecurityEvents actor={user} />}
+        securityEvents={sections.includes("Activity Logs") && <SecurityEvents />}
         email={user.user.email}
         role={user.roles.join(", ")}
         sections={sections}

@@ -56,12 +56,12 @@ export function sectionIcon(name: string): IconName {
     Clients: "user",
     "Contact Messages": "mail",
     "Media Library": "image",
-    "Users & Roles": "user",
     "My Profile": "user",
     "Activity Logs": "clock",
     "Website Settings": "settings",
     "Social Media Links": "globe",
     Packages: "layers",
+    Payslips: "clock",
   };
   return icons[name] ?? "page";
 }

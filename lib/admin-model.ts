@@ -24,6 +24,7 @@ export const groups = [
     "Client Inquiries",
     "Bookings",
     "Invoices",
+    "Payslips",
     "Clients",
     "Contact Messages",
   ],
@@ -37,14 +38,13 @@ export const groups = [
   ],
   [
     "Administration",
-    "Users & Roles",
     "Activity Logs",
     "Website Settings",
     "My Profile",
   ],
 ];
 export function allowed(role: Role, section: string) {
-  if (section === "Invoices") return false; // No financial data in the sample workspace.
+  if (section === "Invoices" || section === "Payslips") return false; // No financial data in the sample workspace.
   if (!groups.some(([, ...items]) => items.includes(section))) return false;
   if (role === "Super Admin" || ["Dashboard", "My Profile"].includes(section))
     return true;

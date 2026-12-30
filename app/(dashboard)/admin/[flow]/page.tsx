@@ -1,4 +1,4 @@
-/** Public account recovery, and invitation screens share the studio form design. */
+/** Public account recovery screens share the studio form design. */
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,9 +9,8 @@ import {
   FragmentToken,
   PasswordField,
 } from "@/components/auth/Forms";
-import { acceptInvitation, verifyMailbox } from "../account-actions";
+import { verifyMailbox } from "../account-actions";
 const headings = {
-  invitation: "Accept your invitation",
   "forgot-password": "Forgot password",
   "reset-password": "Choose a new password",
   "verify-email": "Verify your email",
@@ -27,19 +26,6 @@ async function Screen({ params }: { params: Promise<{ flow: string }> }) {
     <section className="auth-card">
       <p className="admin-label">Studio access</p>
       <h1>{headings[flow as keyof typeof headings]}</h1>
-      {flow === "invitation" && (
-        <ActionForm action={acceptInvitation} submit="Create account">
-          <FragmentToken />
-          <label>
-            Your name
-            <input name="name" required maxLength={100} autoComplete="name" />
-          </label>
-          <PasswordField
-            newPassword
-            label="Create password (12 or more characters)"
-          />
-        </ActionForm>
-      )}
       {flow === "verify-email" && (
         <ActionForm action={verifyMailbox} submit="Confirm email address">
           <FragmentToken />

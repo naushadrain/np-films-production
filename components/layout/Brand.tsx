@@ -33,8 +33,9 @@ export function SocialIcons({ links, email, name }: {links: SocialProfiles; emai
     </a>)}{email && <a href={`mailto:${email}`} aria-label={`Email ${name ?? site.name}`}><ContactIcon type="email"/></a>}</div>;
 }
 
-export function ContactIcon({ type }: { type: "location" | "email" | "phone" }) {
+export function ContactIcon({ type }: { type: "location" | "email" | "phone" | "clock" }) {
   const paths = {
+    clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2",
     location: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
     email: "M3 5h18v14H3z M3 6l9 7 9-7",
     phone: "M6 3h3l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v3a3 3 0 0 1-3 3C10 20 4 14 3 6a3 3 0 0 1 3-3Z",

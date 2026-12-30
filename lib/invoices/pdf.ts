@@ -6,7 +6,7 @@ import { site } from "@/config/site";
 import { readMedia, uploadedUrl } from "@/lib/uploads";
 import { calculate, money, totals, type Invoice } from "./model";
 
-async function logoBytes(path: string) {
+export async function logoBytes(path: string) {
   const match = uploadedUrl.exec(path);
   const media = match && (await readMedia(match[1], match[2]));
   const bytes = media
@@ -15,16 +15,10 @@ async function logoBytes(path: string) {
   return sharp(bytes).resize(320, 160, { fit: "inside" }).png().toBuffer();
 }
 const devanagari = /[\u0900-\u097f]/;
-const runs = (s: string) =>
+export const runs = (s: string) =>
   s.split(/([\u0900-\u097f\u200c\u200d]+|[\u0100-\u024f]+)/u).filter(Boolean);
-const graphemes = new Intl.Segmenter("ne", { granularity: "grapheme" });
-export async function invoicePdf(i: Invoice, logo: string) {
-  const image = await logoBytes(logo);
-  const doc = new PDFDocument({
-    size: "A4",
-    margin: 48,
-    info: { Title: i.number },
-  });
+export const graphemes = new Intl.Segmenter("ne", { granularity: "grapheme" });
+export function registerFonts(doc: PDFKit.PDFDocument) {
   for (const subset of ["devanagari", "latin", "latin-ext"]) {
     doc.registerFont(
       subset,
@@ -33,6 +27,21 @@ export async function invoicePdf(i: Invoice, logo: string) {
         "-400-normal.woff",
     );
   }
+}
+export const fontFor = (s: string) =>
+  devanagari.test(s)
+    ? "devanagari"
+    : /[\u0100-\u024f]/.test(s)
+      ? "latin-ext"
+      : "latin";
+export async function invoicePdf(i: Invoice, logo: string) {
+  const image = await logoBytes(logo);
+  const doc = new PDFDocument({
+    size: "A4",
+    margin: 48,
+    info: { Title: i.number },
+  });
+  registerFonts(doc);
   const chunks: Buffer[] = [];
   const result = new Promise<Buffer>((resolve, reject) => {
     doc.on("data", (b) => chunks.push(b));
@@ -42,14 +51,7 @@ export async function invoicePdf(i: Invoice, logo: string) {
   const right = doc.page.width - 48,
     bottom = doc.page.height - 48;
   let y = 48;
-  const font = (s: string) =>
-    doc.font(
-      devanagari.test(s)
-        ? "devanagari"
-        : /[\u0100-\u024f]/.test(s)
-          ? "latin-ext"
-          : "latin",
-    );
+  const font = (s: string) => doc.font(fontFor(s));
   function width(s: string) {
     return runs(s).reduce((sum, r) => sum + font(r).widthOfString(r), 0);
   }

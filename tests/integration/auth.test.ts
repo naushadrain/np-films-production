@@ -15,12 +15,9 @@ import * as dbModule from "../../db/auth-client";
 import * as envModule from "../../config/auth-env";
 import { POST } from "../../app/api/auth/[...all]/route";
 import {
-  acceptInvitation,
   verifyMailbox,
-  manageAccess,
   revokeDevices,
 } from "../../app/(dashboard)/admin/account-actions";
-import { digest } from "../../lib/auth/store";
 import { principal, requirePermission } from "../../lib/auth/access";
 
 const requestScope = vi.hoisted(() => ({ cookie: "" }));
@@ -215,7 +212,7 @@ describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
     await assignInitialRole(db, a.id, "MANAGER");
     const rights = (await identityGrants(db, a.id)).rights;
     expect(rights).toContain("bookings.manage");
-    expect(rights).not.toContain("roles.manage");
+    expect(rights).not.toContain("settings.manage");
     await db
       .update(schema.user)
       .set({ status: "suspended" })
@@ -256,7 +253,7 @@ describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
       response.headers.getSetCookie().some((c) => c.includes("HttpOnly")),
     ).toBe(true);
   });
-  it("applies live grants after sign-in, blocks self-escalation and revokes selected devices", async () => {
+  it("applies live grants after sign-in and revokes selected devices", async () => {
     vi.spyOn(authModule, "getAuth").mockReturnValue(auth);
     vi.spyOn(dbModule, "authDb").mockReturnValue(db);
     vi.spyOn(envModule, "readAuthEnvironment").mockReturnValue(settings);
@@ -267,62 +264,15 @@ describe.skipIf(!configured)("isolated PostgreSQL authentication", () => {
     requestScope.cookie = (
       await call("sign-in/email", { email: a.email, password })
     ).cookie;
-    const actor = await requirePermission("roles.manage");
+    const actor = await requirePermission("settings.manage");
     expect(actor.user.id).toBe(a.id);
     const input = new FormData();
-    input.set("target", a.id);
-    input.set("role", "ADMIN");
-    input.set("operation", "assign");
     input.set("password", password);
-    expect((await manageAccess({ ok: false, message: "" }, input)).ok).toBe(
-      false,
-    );
-    const target = await account(),
-      other = client();
-    await target.verify();
-    await other("sign-in/email", { email: target.email, password });
-    input.set("target", target.id);
-    input.set("operation", "suspend");
-    expect((await manageAccess({ ok: false, message: "" }, input)).ok).toBe(
-      true,
-    );
-    expect((await other("get-session")).data).toBeNull();
     input.set("device", actor.sessionId);
     expect((await revokeDevices({ ok: false, message: "" }, input)).ok).toBe(
       true,
     );
     expect(await principal()).toBeNull();
-  });
-  it("binds an invitation to its mailbox, grants CUSTOMER, and rejects a second acceptance", async () => {
-    vi.spyOn(authModule, "getAuth").mockReturnValue(auth);
-    vi.spyOn(dbModule, "authDb").mockReturnValue(db);
-    const token = randomBytes(32).toString("hex"),
-      email = "invited@example.invalid";
-    await db.insert(schema.invitation).values({
-      email,
-      digest: digest(token),
-      expiresAt: new Date(Date.now() + 60000),
-    });
-    const form = new FormData();
-    form.set("token", token);
-    form.set("email", "other@example.invalid");
-    form.set("name", "Invited");
-    form.set("password", password);
-    expect((await acceptInvitation({ ok: false, message: "" }, form)).ok).toBe(
-      true,
-    );
-    expect((await acceptInvitation({ ok: false, message: "" }, form)).ok).toBe(
-      false,
-    );
-    const [created] = await db
-      .select()
-      .from(schema.user)
-      .where(eq(schema.user.email, email));
-    expect(created.emailVerified).toBe(false);
-    expect(await identityGrants(db, created.id)).toEqual({
-      roles: ["CUSTOMER"],
-      rights: [],
-    });
   });
   it("enforces Better Auth's shared sign-in rate limit", async () => {
     const call = client();

@@ -1,0 +1,34 @@
+.ps-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ps-bill .ps-person {
+  font-size: 1.4em;
+}
+.iv .ps-bill table {
+  table-layout: auto;
+}
+.ps-bill th:first-child,
+.ps-bill td:first-child,
+.ps-bill th:nth-child(2) {
+  width: auto;
+}
+.ps-bill :is(th, td):nth-child(2) {
+  text-align: left;
+}
+.ps-bill :is(th, td):not(:nth-child(2)) {
+  white-space: nowrap;
+}
+.ps-scroll {
+  overflow-x: auto;
+}
+.ps-history {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}

@@ -10,10 +10,6 @@ const copy = {
     "Reset your password",
     "Choose a new password for your studio account.",
   ],
-  invite: [
-    "Accept studio invitation",
-    "You have been invited to the NP Films studio workspace.",
-  ],
   password: [
     "Password changed",
     "Your studio password changed. Contact your administrator if you did not make this change.",

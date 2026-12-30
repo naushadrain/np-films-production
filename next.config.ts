@@ -1,11 +1,15 @@
 import type { NextConfig } from "next";
 import { pages } from "./config/pages";
 
+// Read from disk while a PDF is generated, so file tracing cannot find them.
+const pdfAssets = ["./node_modules/@fontsource/noto-sans-devanagari/files/*400-normal.woff", "./public/brand/np-films-ink.webp"];
+
 const nextConfig: NextConfig = {
   output: process.env.FLY_STANDALONE === "1" ? "standalone" : undefined,
   serverExternalPackages: ["pdfkit", "nodemailer"],
   outputFileTracingIncludes: {
-    "/api/admin/invoices/pdf": ["./node_modules/@fontsource/noto-sans-devanagari/files/*400-normal.woff", "./public/brand/np-films-ink.webp"],
+    "/api/admin/invoices/pdf": pdfAssets,
+    "/api/admin/payslips/*/pdf": pdfAssets,
   },
   logging: { browserToTerminal: false },
   async rewrites() {

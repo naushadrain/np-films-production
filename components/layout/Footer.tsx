@@ -2,7 +2,7 @@ import { DestinationLink } from "./DestinationLink";
 import { cacheLife } from "next/cache";
 import {listed} from "@/config/content";
 import {linkedEntries,serviceLinks} from "@/lib/content";
-import { bookingUrl, type Destination } from "@/config/navigation";
+import type { Destination } from "@/config/navigation";
 import { publicSettings } from "@/lib/website-settings";
 import { BrandLogo, BookingButton, ContactIcon, Contacts, SocialLinks } from "./Brand";
 import { BackToTop } from "./BackToTop";
@@ -20,10 +20,14 @@ export function FooterCTA() {
   </section>;
 }
 
-function FooterLinks({ title, links }: { title: string; links: Destination[] }) {
-  return links.length > 0 && <nav aria-label={title}><h2>{title}</h2><ul>
-    {links.map(item => <li key={item.href}><DestinationLink href={item.href}>{item.label}</DestinationLink></li>)}
-  </ul></nav>;
+function FooterLinks({ title, links, split = false }: { title: string; links: Destination[]; split?: boolean }) {
+  if (!links.length) return null;
+  return <nav aria-label={title}>
+    <h2>{title}</h2>
+    <ul className={split && links.length > 5 ? "footer-columns" : undefined}>
+      {links.map(item => <li key={item.href}><DestinationLink href={item.href}>{item.label}</DestinationLink></li>)}
+    </ul>
+  </nav>;
 }
 
 async function copyrightYear() {
@@ -35,23 +39,31 @@ async function copyrightYear() {
 export async function Footer() {
   const [year,site,entries]=await Promise.all([copyrightYear(),publicSettings(),linkedEntries()]);
   const links=(group:string)=>listed(entries,"footer").filter(l=>l.group===group).map(l=>({label:l.title,href:l.href}));
+  const legal = links("Legal");
   return <footer className="site-footer">
     <FooterCTA/>
     <div className="shell footer-grid">
       <div className="footer-brand"><BrandLogo name={site.name}/><p className="tagline">{site.tagline}</p>
-        <p className="intro">{site.name} captures authentic emotions and unforgettable moments through photography and cinematic filmmaking. Every frame is crafted to tell a story that lasts a lifetime.</p>
+        <p className="intro">Photography and cinematic films for weddings, engagements and celebrations.</p>
         <SocialLinks email={site.email} name={site.name}/>
       </div>
-      <FooterLinks title="Explore" links={links("Explore")}/>
+      <FooterLinks title="Explore" links={links("Explore")} split/>
       <FooterLinks title="Our Services" links={serviceLinks(entries)}/>
-      <div><h2>Get In Touch</h2><address>
-        <p><ContactIcon type="location"/>{site.location}</p>
-        <Contacts settings={site} footer/>{site.businessHours && <p>{site.businessHours}</p>}
-        <DestinationLink className="consultation" href={bookingUrl}>Book a Consultation <span aria-hidden="true">→</span></DestinationLink>
-      </address></div>
+      <div>
+        <h2>Get In Touch</h2>
+        <address>
+          <p><ContactIcon type="location"/>{site.location}</p>
+          <Contacts settings={site} footer/>
+          {site.businessHours && <p><ContactIcon type="clock"/>{site.businessHours}</p>}
+        </address>
+        <BookingButton/>
+      </div>
     </div>
     <div className="shell footer-bottom"><small>© {year} {site.name}. All rights reserved.</small>
-      {links("Legal").map(item => <DestinationLink key={item.href} href={item.href}>{item.label}</DestinationLink>)}<BackToTop/>
+      {legal.length > 0 && <nav aria-label="Legal">
+        {legal.map(item => <DestinationLink key={item.href} href={item.href}>{item.label}</DestinationLink>)}
+      </nav>}
+      <BackToTop/>
     </div>
   </footer>;
 }
